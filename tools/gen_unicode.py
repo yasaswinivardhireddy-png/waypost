@@ -82,7 +82,7 @@ static constexpr FlagRange kFlagRanges[] = {{
 {rows([f"{{0x{a:X},0x{b:X},{f}}}," for a, b, f in ranges])}
 }};
 static constexpr Fold kFoldRows[] = {{
-{rows(["{0x%X,%d,{%s}}," % (cp, len(f), ",".join(f"0x{c:X}" for c in f)) for cp, f in folds])}
+{rows([f"{{0x{cp:X},{len(f)},{{{','.join(f'0x{c:X}' for c in f)}}}}}," for cp, f in folds])}
 }};
 static constexpr Lower kLowerRows[] = {{
 {rows([f"{{0x{a:X},0x{b:X}}}," for a, b in lowers])}
