@@ -1,0 +1,59 @@
+# Trains the published models. Anyone can read the logs, and the weights in the releases come from these runs.
+name: Train
+
+on:
+  workflow_dispatch:
+    inputs:
+      model:
+        description: Model to train
+        type: choice
+        options: [all, retriever, reranker, sentiment]
+        default: all
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      runs: ${{ steps.plan.outputs.runs }}
+    steps:
+      - id: plan
+        env:
+          MODEL: ${{ inputs.model }}
+        run: |
+          python3 - <<'EOF' >> "$GITHUB_OUTPUT"
+          import json, os
+          runs = [{"name": m, "model": m, "options": ""} for m in ("retriever", "reranker")]
+          runs += [{"name": f"sentiment-{kind}-{seed}", "model": "sentiment", "options": f"--seed {seed}{flag}"}
+                   for kind, flag in (("fair", ""), ("plain", " --plain")) for seed in range(3)]
+          wanted = os.environ["MODEL"]
+          print("runs=" + json.dumps([r for r in runs if wanted in ("all", r["model"])]))
+          EOF
+
+  train:
+    needs: plan
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04-arm # Four cores with bf16 instructions: about 2.5 times as fast as the x86 runners.
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.runs) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install
+        run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install '.[train]'
+      - name: Train
+        run: waypost train ${{ matrix.model }} --mixed --output "runs/${{ matrix.name }}" ${{ matrix.options }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.name }}
+          path: runs/${{ matrix.name }}
