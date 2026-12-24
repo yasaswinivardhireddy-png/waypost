@@ -36,6 +36,11 @@ def _start(rank: int, worker: Callable[..., None], settings: Any, workers: int, 
         dist.destroy_process_group()
 
 
+def precision(mixed: bool) -> torch.autocast:
+    """Matrix products in bfloat16 where the processor supports it well, such as recent ARM servers. Weights stay float32."""
+    return torch.autocast("cpu", torch.bfloat16, enabled=mixed)
+
+
 def gather(local: Tensor) -> Tensor:
     """Rows of all workers. Gradients flow only into this worker's own rows; summed over workers they are complete."""
     parts = [torch.zeros_like(local) for _ in range(dist.get_world_size())]

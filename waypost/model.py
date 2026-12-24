@@ -86,7 +86,7 @@ class Retriever(nn.Module):
 
     def forward(self, ids: Tensor, mask: Tensor) -> Tensor:
         weights = mask[..., None].float()
-        x = (self.encoder(ids, mask) * weights).sum(1) / weights.sum(1).clamp(min=1)
+        x = (self.encoder(ids, mask).float() * weights).sum(1) / weights.sum(1).clamp(min=1)
         return F.normalize(x, dim=-1)
 
 
@@ -100,7 +100,7 @@ class Classifier(nn.Module):
 
     def forward(self, ids: Tensor, mask: Tensor, types: Tensor | None = None) -> Tensor:
         x = torch.tanh(self.pooler(self.encoder(ids, mask, types)[:, 0]))
-        return self.head(F.dropout(x, self.encoder.config.hidden_dropout_prob, self.training))
+        return self.head(F.dropout(x, self.encoder.config.hidden_dropout_prob, self.training)).float()
 
 
 _NAMES = {

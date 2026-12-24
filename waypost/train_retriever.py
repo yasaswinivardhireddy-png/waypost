@@ -19,7 +19,7 @@ from torch.nn import functional as F
 from .metrics import ndcg
 from .model import CLS, SEP, Retriever, load, save
 from .pairs import Pairs
-from .training import Log, Optimizer, gather, launch, share, trimmed
+from .training import Log, Optimizer, gather, launch, precision, share, trimmed
 
 
 @dataclass
@@ -34,6 +34,7 @@ class Settings:
     temperature: float = 0.05
     document_tokens: int = 94
     threads: int = 2
+    mixed: bool = False
     seed: int = 0
 
 
@@ -91,13 +92,19 @@ def evaluate(model: Retriever, p: Pairs, questions: int = 1200, limit: int | Non
 
 def contrastive_loss(q: torch.Tensor, d: torch.Tensor, q_groups: torch.Tensor, d_groups: torch.Tensor, temperature: float) -> torch.Tensor:
     """Cross-entropy of picking document i for question i. Other documents that also answer the question do not count."""
-    logits = q @ d.T / temperature
+    with torch.autocast("cpu", enabled=False):
+        logits = q.float() @ d.float().T / temperature
     same = q_groups[:, None] == d_groups[None]
     same[torch.arange(len(q)), torch.arange(len(q))] = False
     return F.cross_entropy(logits.masked_fill(same, -torch.inf), torch.arange(len(q)))
 
 
 def _train(rank: int, workers: int, s: Settings) -> None:
+    with precision(s.mixed):
+        _train_model(rank, workers, s)
+
+
+def _train_model(rank: int, workers: int, s: Settings) -> None:
     torch.manual_seed(s.seed + rank)
     p, development = Pairs.load(s.data), Pairs.load(s.development)
     plan = batches(p, s.batch, s.epochs, s.seed)
