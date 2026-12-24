@@ -1,0 +1,15 @@
+build/
+data/
+runs/
+dist/
+node_modules/
+__pycache__/
+*.egg-info/
+.venv/
+.hypothesis/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+*.dll
+*.so
+*.dylib
