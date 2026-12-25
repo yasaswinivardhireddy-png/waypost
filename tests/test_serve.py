@@ -13,7 +13,6 @@ from fastapi.testclient import TestClient
 from waypost import collection
 from waypost.engine import analyze
 from waypost.people import FEATURES
-from waypost.people_ranker import Ranker
 from waypost.serve import create_app, excerpt, spelled_out
 
 SUBJECTS = ["battery drains overnight", "wifi keeps dropping", "screen stays black", "camera is blurry", "phone gets hot"]
@@ -70,8 +69,7 @@ def client(tmp_path_factory):
     (dump / "Users.xml").write_text(f"<users>\n{names}\n</users>\n", encoding="utf-8")
     folder, models = tmp_path_factory.mktemp("index") / "phones", Models()
     collection.build(dump, folder, models, progress=lambda _: None)
-    n = len(FEATURES)
-    return TestClient(create_app([folder], models, Ranker(np.zeros(n), np.ones(n), np.ones(n), 0.0)))
+    return TestClient(create_app([folder], models))
 
 
 def test_search_explains_its_results(client):

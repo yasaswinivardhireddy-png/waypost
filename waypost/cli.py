@@ -13,7 +13,8 @@ from . import benchmark, downloads
 
 RELEASE = "https://github.com/yasaswinivardhireddy-png/waypost/releases/download/{tag}/{file}"
 DATA, MODELS = "data-v1", "models-v1"
-MODEL_FILES = ("retriever.int8.onnx", "reranker.int8.onnx", "sentiment.int8.onnx", "people.json", "vocab.txt")
+PAIRS = ("train_pairs.npz", "dev_pairs.npz")
+MODEL_FILES = ("retriever.int8.onnx", "reranker.int8.onnx", "sentiment.int8.onnx", "vocab.txt")
 # Largest differences that the audit accepts. A model beyond them is not released.
 LIMITS = {"gender_gap": 0.03, "race_gap": 0.03, "read_as_negative": 0.05}
 
@@ -46,15 +47,30 @@ def train(a: argparse.Namespace) -> None:
 
         sentiment.train(sentiment.Settings(a.data, base, output, fair=not a.plain, **common), a.workers)
         return
-    pairs, development = (downloads.fetch(RELEASE.format(tag=DATA, file=f), a.data / f) for f in ("train_pairs.npz", "dev_pairs.npz"))
     if a.model == "retriever":
+        pairs, development = (downloads.fetch(RELEASE.format(tag=DATA, file=f), a.data / f) for f in PAIRS)
         from . import train_retriever as retriever
 
         retriever.train(retriever.Settings(pairs, development, base, output, epochs=a.epochs, **common), a.workers)
     else:
+        pairs, development = (
+            (a.mined / f) if a.mined else downloads.fetch(RELEASE.format(tag=DATA, file=f"mined_{f}"), a.data / f"mined_{f}") for f in PAIRS
+        )
         from . import train_reranker as reranker
 
         reranker.train(reranker.Settings(pairs, development, base, output, **common), a.workers)
+
+
+def mine(a: argparse.Namespace) -> None:
+    from .encoders import DOCUMENT_TOKENS, Models
+    from .pairs import Pairs, with_own_mistakes
+
+    models = Models(models_folder(a), a.threads, processes=a.processes)
+    a.output.mkdir(parents=True, exist_ok=True)
+    for file in PAIRS:
+        p = Pairs.load(downloads.fetch(RELEASE.format(tag=DATA, file=file), a.data / file))
+        with_own_mistakes(p, models.vectors(p.queries), models.vectors(p.documents[:, :DOCUMENT_TOKENS])).save(a.output / file)
+        print(f"{file}: {len(p.queries):,} questions", flush=True)
 
 
 def export(a: argparse.Namespace) -> None:
@@ -70,7 +86,7 @@ def evaluate(a: argparse.Namespace) -> None:
     from .encoders import Models
     from .evaluate import evaluate_forum
 
-    models = Models(models_folder(a), a.threads)
+    models = Models(models_folder(a), a.threads, processes=a.processes)
     for forum in a.forums or benchmark.FORUMS:
         write(evaluate_forum(forum, a.data, models, a.vectors), a.output / f"{forum}.json")
 
@@ -88,7 +104,7 @@ def tune(a: argparse.Namespace) -> None:
     from .encoders import Models
     from .evaluate import tune as run
 
-    write(run(a.communities, Models(models_folder(a), a.threads), a.questions), a.output)
+    write(run(a.communities, Models(models_folder(a), a.threads, processes=a.processes), a.questions), a.output)
 
 
 def speed(a: argparse.Namespace) -> None:
@@ -101,7 +117,15 @@ def speed(a: argparse.Namespace) -> None:
     vectors = np.concatenate([np.load(a.vectors / f"{f.name}.npy") for f in forums])
     questions = [q for f in forums for q in f.queries]
     chosen = np.random.default_rng(0).choice(len(questions), min(a.questions, len(questions)), replace=False)
-    write(run([d for f in forums for d in f.documents], vectors, [questions[i] for i in chosen], Models(models_folder(a), a.threads)), a.output)
+    write(
+        run(
+            [d for f in forums for d in f.documents],
+            vectors,
+            [questions[i] for i in chosen],
+            Models(models_folder(a), a.threads, processes=a.processes),
+        ),
+        a.output,
+    )
 
 
 def audit(a: argparse.Namespace) -> None:
@@ -110,7 +134,7 @@ def audit(a: argparse.Namespace) -> None:
     from .audit import group_scores
     from .encoders import Models
 
-    models = Models(models_folder(a), a.threads)
+    models = Models(models_folder(a), a.threads, processes=a.processes)
     predict = lambda texts: models.tone(models.tokens(texts))
     tweets, posts = sentiment.load_tweets(a.data, "test"), sentiment.load_stack_overflow(a.data, "test")
     result: dict[str, Any] = {
@@ -124,43 +148,30 @@ def audit(a: argparse.Namespace) -> None:
 
 
 def people(a: argparse.Namespace) -> None:
-    import numpy as np
-
     from .collection import open_searcher
     from .community import Community
-    from .encoders import QUERY_TOKENS, Models
-    from .people_ranker import Month, Ranker, compare, examples, replay
+    from .encoders import Models
+    from .people_ranker import Ranker, compare, replay, similar_questions
 
-    models = Models(models_folder(a), a.threads or 1)
-
-    def months(folder: Path, oldest: int, newest: int, seed: int) -> tuple[Community, list[Month]]:
-        c, searcher = Community.open(folder), open_searcher(folder, models)
-
-        def similar(question: int, before: int) -> tuple[Any, Any]:
-            tokens = models.tokens([c.titles[question]], QUERY_TOKENS)
-            found = searcher.candidates(c.titles[question], models.vectors(tokens)[0], 0, before)
-            return found.ids[:50], found.scores[:50]
-
-        return c, list(replay(c, similar, oldest, newest, a.per_month, seed))
-
-    # The year before the last one is for training, the last year for testing.
-    training = [examples(months(folder, 24, 12, 0)[1]) for folder in a.train]
-    ranker = Ranker.fit(np.concatenate([x for x, _ in training]), np.concatenate([y for _, y in training]))
-    a.output.mkdir(parents=True, exist_ok=True)
-    ranker.save(a.output / "people.json")
-    result: dict[str, Any] = {"trained_on": [f.name for f in a.train], "questions_per_month": a.per_month}
-    for folder in [*a.test, *a.train]:
-        c, test = months(folder, 12, 0, 1)
-        result[folder.name] = {"questions": sum(len(m.questions) for m in test), "members": len(test[-1].people.users)} | compare(c, test, ranker)
+    models = Models(models_folder(a), a.threads or 1, processes=a.processes)
+    result: dict[str, Any] = {"questions_per_month": a.per_month}
+    for folder in a.communities:
+        c = Community.open(folder)
+        similar = similar_questions(c, open_searcher(folder, models))
+        # Train on the year before the last one, and test on the last.
+        ranker = Ranker.learn(list(replay(c, similar, 24, 12, a.per_month, seed=0)))
+        test = list(replay(c, similar, 12, 0, a.per_month, seed=1))
+        found = {"questions": sum(len(m.questions) for m in test), "members": len(test[-1].people.users)} | compare(c, test, ranker)
+        result[folder.name] = found | {"weights": ranker.describe()}
         print(folder.name, json.dumps(result[folder.name], indent=1), flush=True)
-    write(result, a.output / "people-evaluation.json")
+    write(result, a.output)
 
 
 def index(a: argparse.Namespace) -> None:
     from .collection import build
     from .encoders import Models
 
-    models = Models(models_folder(a), a.threads)
+    models = Models(models_folder(a), a.threads, processes=a.processes)
     for dump in a.dumps:
         name = dump.name.removesuffix(".com").removesuffix(".stackexchange")
         build(dump, a.output / name, models, tone=not a.no_tone)
@@ -170,15 +181,12 @@ def serve(a: argparse.Namespace) -> None:
     import uvicorn
 
     from .encoders import Models
-    from .people_ranker import Ranker
     from .serve import create_app
 
-    folder = models_folder(a)
+    models = Models(models_folder(a), a.threads, processes=a.processes)
     collections = sorted(f for f in a.index.iterdir() if (f / "text.idx").exists())
     page = Path(__file__).parent.parent / "ui" / "dist"
-    uvicorn.run(
-        create_app(collections, Models(folder, a.threads), Ranker.load(folder / "people.json"), page), host=a.host, port=a.port, log_level="warning"
-    )
+    uvicorn.run(create_app(collections, models, page), host=a.host, port=a.port, log_level="warning")
 
 
 def main() -> None:
@@ -192,6 +200,7 @@ def main() -> None:
         if models:
             p.add_argument("--models", type=Path, help="folder with exported models; the published ones by default")
             p.add_argument("--threads", type=int, help="threads for the models; all processors by default")
+            p.add_argument("--processes", type=int, default=1, help="processes that embed large collections together")
         return p
 
     p = command(train, "Train a model from public data.")
@@ -202,6 +211,11 @@ def main() -> None:
     p.add_argument("--epochs", type=float, default=1.0, help="passes over the data (retriever only)")
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--plain", action="store_true", help="sentiment only: train without bias mitigation, for comparison")
+
+    p.add_argument("--mined", type=Path, help="reranker only: folder written by `waypost mine`; the published pairs by default")
+
+    p = command(mine, "Find hard negatives for the reranker among the mistakes of a trained retriever.", models=True)
+    p.add_argument("--output", type=Path, required=True)
 
     p = command(export, "Convert a trained model to ONNX with int8 weights.")
     p.add_argument("model", choices=tuple(downloads.MODELS))
@@ -236,11 +250,10 @@ def main() -> None:
     p.add_argument("--output", type=Path, default=Path("data/index"))
     p.add_argument("--no-tone", action="store_true", help="skip the sentiment of the posts, which only the web page shows")
 
-    p = command(people, "Train the ranker of people search on some communities and test it on others.", models=True)
-    p.add_argument("--train", nargs="+", type=Path, required=True, help="folders written by `waypost index`")
-    p.add_argument("--test", nargs="+", type=Path, required=True)
+    p = command(people, "Measure people search: train on the past of a community and test on its last year.", models=True)
+    p.add_argument("communities", nargs="+", type=Path, help="folders written by `waypost index`")
     p.add_argument("--per-month", type=int, default=150, help="questions sampled from each month")
-    p.add_argument("--output", type=Path, default=Path("runs/people"))
+    p.add_argument("--output", type=Path)
 
     p = command(serve, "Start the web page and the API.", models=True)
     p.add_argument("--index", type=Path, default=Path("data/index"))

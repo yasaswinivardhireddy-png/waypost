@@ -1,7 +1,7 @@
 """Trains the reranker, a cross-encoder that reads a question and a candidate post together.
 
-Each question comes with its original and several posts that BM25 ranked high. The model has to give the original the
-highest score of the group (a listwise softmax loss).
+Each question comes with its original and several wrong posts, most of them mistakes of the trained retriever (see
+pairs.with_own_mistakes). The model has to give the original the highest score of the group (a listwise softmax loss).
 """
 
 from __future__ import annotations
@@ -30,7 +30,7 @@ class Settings:
     output: Path
     batch: int = 32
     negatives: int = 5
-    questions: int = 30_000
+    questions: int = 20_000
     rate: float = 3e-5
     document_tokens: int = 94
     threads: int = 2

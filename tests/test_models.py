@@ -9,7 +9,7 @@ torch = pytest.importorskip("torch")
 
 from waypost import audit, sentiment  # noqa: E402
 from waypost.model import CLS, SEP, Config, Labeler, Reranker, Retriever, load, save  # noqa: E402
-from waypost.pairs import Pairs  # noqa: E402
+from waypost.pairs import Pairs, with_own_mistakes  # noqa: E402
 from waypost.train_reranker import join  # noqa: E402
 from waypost.train_retriever import batches, contrastive_loss, with_markers  # noqa: E402
 from waypost.train_sentiment import disagreement  # noqa: E402
@@ -68,6 +68,35 @@ def test_batches_hold_one_community_each():
     plan = batches(p, 16, 1.0, seed=0)
     assert len(plan) == 4 + 1 and all(len(set(communities[rows])) == 1 for rows in plan)
     assert len(batches(p, 16, 0.4, seed=0)) == 2
+
+
+def test_negatives_come_from_the_retrievers_own_mistakes():
+    rng = np.random.default_rng(0)
+    n, m = 40, 200  # Two communities with 100 documents each. Question i is answered by document 5 * i.
+    d = rng.normal(size=(m, 16))
+    d /= np.linalg.norm(d, axis=1, keepdims=True)
+    positives, communities = np.arange(n) * 5, np.repeat([0, 1], n // 2)
+    groups = np.arange(m)
+    groups[1] = 0  # Document 1 also answers question 0.
+    negatives = np.stack([np.r_[c * 100, c * 100 + 99, rng.integers(c * 100, c * 100 + 100, 6)] for c in communities])
+    p = Pairs(
+        np.ones((n, 1), np.uint16),
+        np.ones((m, 1), np.uint16),
+        positives,
+        negatives,
+        groups[positives],
+        groups,
+        communities.astype(np.int16),
+        np.array(["a", "b"]),
+    )
+    mined = with_own_mistakes(p, d[positives], d)
+    assert (mined.negatives[:, 6:] == negatives[:, 6:]).all() and (p.negatives == negatives).all()
+    for i in range(n):
+        own = mined.negatives[i, :6]
+        assert len(set(own)) == 6 and set(own // 100) == {communities[i]} and not set(own) & {positives[i], *([1] if i == 0 else [])}
+        inside = np.arange(100) + communities[i] * 100
+        rank = {doc: r for r, doc in enumerate(inside[np.argsort(-(d[inside] @ d[positives[i]]))])}
+        assert max(rank[x] for x in own) <= 45
 
 
 def test_models_survive_saving(tmp_path):

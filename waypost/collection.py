@@ -15,6 +15,7 @@ from .community import Community, prepare, user_names
 from .encoders import Models
 from .engine import TextIndex, VectorIndex
 from .people import People
+from .people_ranker import Ranker, replay, similar_questions
 from .search import Searcher
 
 
@@ -27,6 +28,7 @@ class Collection:
     tone: NDArray[np.float32]  # P(negative), P(neutral), P(positive) of each question.
     answers: NDArray[np.int64]  # Answers per question.
     people: People
+    ranker: Ranker
     names: dict[int, str]
 
 
@@ -48,6 +50,10 @@ def build(dump: Path, folder: Path, models: Models, tone: bool = True, progress:
         start = time.time()
         np.save(folder / "tone.npy", models.tone(tokens))
         progress(f"{folder.name}: tone read in {time.time() - start:.0f} s")
+    start = time.time()
+    months = list(replay(posts, similar_questions(posts, open_searcher(folder, models)), 12, 0, 150, seed=0))
+    Ranker.learn(months).save(folder / "people.json")
+    progress(f"{folder.name}: learned who answers in {time.time() - start:.0f} s")
     names = user_names(dump, {int(u) for u in posts.answer_users if u >= 0})
     (folder / "names.json").write_text(json.dumps({u: name for u, (name, _) in names.items()}, ensure_ascii=False), encoding="utf-8")
 
@@ -62,6 +68,11 @@ def open_collection(folder: Path, models: Models) -> Collection:
     searcher = open_searcher(folder, models)
     names = json.loads((folder / "names.json").read_text(encoding="utf-8"))
     return Collection(
-        posts, searcher, np.load(folder / "tone.npy"), np.bincount(posts.answer_questions, minlength=len(posts.titles)), People(posts),
-        {int(k): v for k, v in names.items()},
-    )  # fmt: skip
+        posts=posts,
+        searcher=searcher,
+        tone=np.load(folder / "tone.npy"),
+        answers=np.bincount(posts.answer_questions, minlength=len(posts.titles)),
+        people=People(posts),
+        ranker=Ranker.load(folder / "people.json"),
+        names={int(k): v for k, v in names.items()},
+    )

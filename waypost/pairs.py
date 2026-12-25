@@ -6,7 +6,7 @@ because people sometimes ask the same thing in two communities.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, fields, replace
 from pathlib import Path
 
 import numpy as np
@@ -91,6 +91,32 @@ def mine(c: Community, banned: set[str], limit: int, seed: int = 0) -> tuple[NDA
             kept.append(row)
             negatives.append(random.choice(candidates, NEGATIVES, replace=False))
     return pairs[kept, 0].astype(np.int64), pairs[kept, 1].astype(np.int64), np.array(negatives, np.int64).reshape(-1, NEGATIVES)
+
+
+def with_own_mistakes(p: Pairs, queries: NDArray[np.floating], documents: NDArray[np.floating], own: int = 6, seed: int = 0) -> Pairs:
+    """Replaces `own` of the negatives of each question by posts that the trained retriever ranks high.
+
+    Negatives from BM25 alone teach the reranker a shortcut. All of them share many words with the question, so "shares
+    few words" becomes a sign of the right answer. During search the reranker reads what the retriever found, and there
+    the shortcut is wrong: it made the results worse.
+    """
+    random = np.random.default_rng(seed)
+    negatives = p.negatives.copy()
+    for community in np.unique(p.communities):
+        rows = np.flatnonzero(p.communities == community)
+        used = np.concatenate([p.positives[rows], p.negatives[rows].ravel()])
+        low, high = int(used.min()), int(used.max()) + 1  # The documents of a community are stored next to each other.
+        for chunk in np.array_split(rows, max(1, len(rows) // 1000)):
+            similarity = queries[chunk] @ documents[low:high].T
+            similarity[p.query_groups[chunk][:, None] == p.document_groups[None, low:high]] = -2
+            depth = min(42, similarity.shape[1] - 1)
+            top = np.argpartition(-similarity, depth, axis=1)[:, :depth]
+            order = np.argsort(-np.take_along_axis(similarity, top, 1), axis=1)
+            # As with BM25, the first two are left out: they are often duplicates that nobody marked.
+            candidates = np.take_along_axis(top, order, 1)[:, 2:]
+            for row, found in zip(chunk, candidates, strict=True):
+                negatives[row, :own] = low + random.choice(found, own, replace=False)
+    return replace(p, negatives=negatives)
 
 
 def build(folders: list[Path], banned: set[str], tokenizer: Tokenizer, limit: int) -> Pairs:

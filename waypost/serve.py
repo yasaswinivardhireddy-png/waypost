@@ -17,7 +17,6 @@ from fastapi.staticfiles import StaticFiles
 from .collection import Collection, open_collection
 from .encoders import QUERY_TOKENS, Models
 from .engine import analyze
-from .people_ranker import Ranker
 
 TONES = ("negative", "neutral", "positive")
 # Pages of these sites live at their own address. All others are at <name>.stackexchange.com.
@@ -76,7 +75,7 @@ def spelled_out(question: str) -> dict[str, str]:
     return {term: word.strip(".,;:!?()\"'") for word in reversed(question.split()) for term in analyze(word)}
 
 
-def create_app(folders: list[Path], models: Models, ranker: Ranker, page: Path | None = None) -> FastAPI:
+def create_app(folders: list[Path], models: Models, page: Path | None = None) -> FastAPI:
     app = FastAPI(title="Waypost", description="Finds the post that already answers a question, or the people who can.")
     collections = {f.name: open_collection(f, models) for f in folders}
     timings = Timings()
@@ -141,7 +140,7 @@ def create_app(folders: list[Path], models: Models, ranker: Ranker, page: Path |
         vector = models.vectors(models.tokens([q], QUERY_TOKENS))[0]
         similar = c.searcher.candidates(q, vector)
         seeds, weights = similar.ids[: c.people.options.seeds], similar.scores[: c.people.options.seeds]
-        ranked = timed("find people", took, lambda: c.people.rank(ranker, seeds, weights, tags.split(), k, min(newcomers, k)))
+        ranked = timed("find people", took, lambda: c.people.rank(c.ranker, seeds, weights, tags.split(), k, min(newcomers, k)))
         out = []
         for user, chance in ranked:
             evidence = c.people.evidence(user, seeds)

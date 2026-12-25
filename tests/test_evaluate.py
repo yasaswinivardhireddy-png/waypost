@@ -58,6 +58,8 @@ def test_ranker_learns_who_answers_and_beats_the_most_active():
     assert result["walk and ranker"]["mrr@10"] == 1.0 > result["most active in the last year"]["mrr@10"]
     assert result["gain in hit@10 over most active"]["questions"] == 90
     json.dumps(result)
+    assert ranker.predict_proba(examples(test)[0]).shape[1] == 2 and next(iter(ranker.describe().values())) != 0
+    assert Ranker.learn(past[:1]).describe() == {f: float(f in ("walk", "knows the tags")) for f in Ranker.learn(past[:1]).describe()}
 
 
 def test_ranker_agrees_with_scikit_learn_and_survives_saving(tmp_path):

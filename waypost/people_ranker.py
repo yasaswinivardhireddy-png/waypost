@@ -3,6 +3,9 @@
 The model is a logistic regression over the features in people.FEATURES. Its weights fit in a small JSON file, and each
 suggestion can be explained by them. It is trained and tested on the past: for every month, the graph is built from what
 was known when the month began, and the people who then answered that month's questions are the right answers.
+
+Every community has its own model. One model for all was tried, and did not carry over: in a community where a few members
+answer almost everything, activity matters more than knowledge of the subject.
 """
 
 from __future__ import annotations
@@ -19,7 +22,9 @@ from numpy.typing import NDArray
 
 from . import metrics
 from .community import Community
+from .encoders import QUERY_TOKENS
 from .people import FEATURES, Options, People
+from .search import Searcher
 
 DAYS = 30.4  # Per month.
 # Finds similar questions among the first `n` of a community: positions and similarities, best first.
@@ -43,9 +48,22 @@ class Ranker:
         model = LogisticRegression(max_iter=1000).fit((features - mean) / scale, answered)
         return cls(mean, scale, model.coef_[0], float(model.intercept_[0]))
 
+    @classmethod
+    def learn(cls, months: Sequence[Month]) -> Ranker:
+        """Fits the model to the past. A community with too little of it gets a simple rule: who knows the tags and is near."""
+        if sum(len(m.questions) for m in months) < 100:
+            weights = np.array([float(f in ("walk", "knows the tags")) for f in FEATURES])
+            return cls(np.zeros(len(FEATURES)), np.ones(len(FEATURES)), weights, 0.0)
+        return cls.fit(*examples(months))
+
     def predict_proba(self, features: NDArray[np.floating]) -> NDArray[np.floating]:
         p = 1 / (1 + np.exp(-((features - self.mean) / self.scale @ self.weights + self.bias)))
         return np.stack([1 - p, p], axis=1)
+
+    def describe(self) -> dict[str, float]:
+        """The weight of each feature, largest first. Features are standardized, so weights can be compared."""
+        order = np.argsort(-np.abs(self.weights))
+        return {FEATURES[i]: round(float(self.weights[i]), 3) for i in order}
 
     def save(self, path: Path) -> None:
         rows = {f: [round(float(x), 6) for x in r] for f, *r in zip(FEATURES, self.mean, self.scale, self.weights, strict=True)}
@@ -67,6 +85,17 @@ class Month:
     truth: list[set[int]]  # Accounts that answered, among those already known.
     similar: list[tuple[NDArray[np.int64], NDArray[np.floating]]]
     candidates: list[tuple[NDArray[np.int64], NDArray[np.floating]]]
+
+
+def similar_questions(c: Community, searcher: Searcher) -> Similar:
+    """Looks for similar questions by title, the way a person would type them."""
+
+    def similar(question: int, before: int) -> tuple[NDArray[np.int64], NDArray[np.floating]]:
+        tokens = searcher.models.tokens([c.titles[question]], QUERY_TOKENS)
+        found = searcher.candidates(c.titles[question], searcher.models.vectors(tokens)[0], 0, before)
+        return found.ids[:50], found.scores[:50]
+
+    return similar
 
 
 def replay(c: Community, similar: Similar, oldest: int, newest: int, per_month: int, seed: int, options: Options | None = None) -> Iterator[Month]:

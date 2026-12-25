@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Iterator, Sequence
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -65,7 +66,8 @@ def paired(question: Tokens, documents: Tokens) -> tuple[NDArray[np.int64], NDAr
 class Models:
     """The retriever, the reranker and the sentiment model, with their tokenizer."""
 
-    def __init__(self, folder: Path, threads: int | None = None, variant: str = "int8") -> None:
+    def __init__(self, folder: Path, threads: int | None = None, variant: str = "int8", processes: int = 1) -> None:
+        self._settings, self.processes = (folder, threads, variant), processes
         suffix = ".int8.onnx" if variant == "int8" else ".onnx"
         self.tokenizer = Tokenizer(folder / "vocab.txt")
         self._models = {
@@ -85,7 +87,18 @@ class Models:
         return out if out is not None else np.zeros((0, 1), np.float32)
 
     def vectors(self, tokens: Tokens, batch: int = 32) -> NDArray[np.float32]:
-        return self._run("retriever", tokens, batch)
+        """Unit vectors. Large collections are shared between processes: on a big or busy machine, several small models
+        together are many times faster than one that uses all threads."""
+        if self.processes == 1 or len(tokens) < 10_000:
+            return self._run("retriever", tokens, batch)
+        order = np.argsort((tokens != 0).sum(1), kind="stable")
+        parts = [order[i :: self.processes * 4] for i in range(self.processes * 4)]
+        with ProcessPoolExecutor(self.processes) as pool:
+            found = list(pool.map(_vectors_in_a_process, [(self._settings, tokens[p], batch) for p in parts]))
+        out = np.zeros((len(tokens), found[0].shape[1]), np.float32)
+        for rows, vectors in zip(parts, found, strict=True):
+            out[rows] = vectors
+        return out
 
     def tone(self, tokens: Tokens, batch: int = 32) -> NDArray[np.float32]:
         """P(negative), P(neutral) and P(positive) for each text."""
@@ -97,3 +110,8 @@ class Models:
         for rows in _batches((documents != 0).sum(1), batch):
             out[rows] = self._models["reranker"].run(*paired(question, documents[rows]))[:, 0]
         return out
+
+
+def _vectors_in_a_process(work: tuple[tuple[Path, int | None, str], Tokens, int]) -> NDArray[np.float32]:
+    settings, tokens, batch = work
+    return Models(*settings).vectors(tokens, batch)
