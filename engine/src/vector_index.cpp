@@ -182,13 +182,10 @@ class VectorIndex::Builder {
       at = found.front();
       std::erase_if(found, [&](const Candidate& c) { return c.id == id; });
       const std::vector<Candidate> chosen = select(found, index_.links_);
-      {
-        const auto guard = lock(id);
-        uint32_t* list = index_.neighbors(id, l);
-        list[0] = static_cast<uint32_t>(chosen.size());
-        for (size_t i = 0; i < chosen.size(); ++i) list[i + 1] = chosen[i].id;
-      }
-      for (const Candidate& c : chosen) link_back(c, id, l);
+      // Other threads may already have linked to this node, because it is reachable from the level above. link()
+      // therefore adds to its list and never replaces it.
+      for (const Candidate& c : chosen) link(id, c, l);
+      for (const Candidate& c : chosen) link(c.id, {c.similarity, id}, l);
     }
     if (level > top) {
       index_.entry_ = id;
@@ -223,16 +220,18 @@ class VectorIndex::Builder {
     return kept;
   }
 
-  void link_back(const Candidate& to, uint32_t from, uint32_t level) {
-    const std::unique_lock<SpinLock> guard(locks_[to.id]);
+  // Adds a neighbor to a node. A full list keeps the best selection of its old neighbors and the new one.
+  void link(uint32_t node, const Candidate& neighbor, uint32_t level) {
+    const std::unique_lock<SpinLock> guard(locks_[node]);
     const uint32_t limit = level == 0 ? 2 * index_.links_ : index_.links_;
-    uint32_t* list = index_.neighbors(to.id, level);
+    uint32_t* list = index_.neighbors(node, level);
+    if (std::find(list + 1, list + 1 + list[0], neighbor.id) != list + 1 + list[0]) return;
     if (list[0] < limit) {
-      list[++list[0]] = from;
+      list[++list[0]] = neighbor.id;
       return;
     }
-    std::vector<Candidate> candidates = {{to.similarity, from}};
-    for (uint32_t i = 1; i <= list[0]; ++i) candidates.push_back({index_.similarity(index_.row(to.id), index_.row(list[i])), list[i]});
+    std::vector<Candidate> candidates = {neighbor};
+    for (uint32_t i = 1; i <= list[0]; ++i) candidates.push_back({index_.similarity(index_.row(node), index_.row(list[i])), list[i]});
     std::sort(candidates.begin(), candidates.end(),
               [](const Candidate& a, const Candidate& b) { return a.similarity != b.similarity ? a.similarity > b.similarity : a.id < b.id; });
     const std::vector<Candidate> kept = select(candidates, limit);
@@ -284,10 +283,14 @@ VectorIndex VectorIndex::build(const float* vectors, size_t n, size_t dimensions
 
   Builder builder(index, options.build_width);
   std::vector<std::unique_ptr<Visited>> visited(std::max(1u, threads));
-  parallel_for(n, threads, [&](size_t i, unsigned worker) {
+  const auto insert = [&](size_t i, unsigned worker) {
     if (!visited[worker]) visited[worker] = std::make_unique<Visited>(n);
     builder.insert(static_cast<uint32_t>(i), *visited[worker]);
-  });
+  };
+  // Threads cannot see each other's unfinished nodes. That hurts a small graph, so the first nodes go in one by one.
+  const size_t first = std::min<size_t>(n, 1000);
+  parallel_for(first, 1, insert);
+  parallel_for(n - first, threads, [&](size_t i, unsigned worker) { insert(first + i, worker); });
   return index;
 }
 

@@ -37,9 +37,12 @@ def vocabulary(tmp_path_factory):
 @settings(max_examples=300, deadline=None)
 @given(text=st.text(alphabet=st.one_of(st.characters(codec="utf-8"), st.sampled_from("abcterypnu .,#'中é\t")), max_size=60))
 def test_tokenizer_agrees_with_hugging_face(vocabulary, text):
-    from tokenizers import BertWordPieceTokenizer
+    from tokenizers import Tokenizer as Reference
+    from tokenizers import models, normalizers, pre_tokenizers
 
-    reference = BertWordPieceTokenizer(str(vocabulary), lowercase=True)
+    pieces = vocabulary.read_text(encoding="utf-8").split("\n")[:-1]
+    reference = Reference(models.WordPiece({p: i for i, p in enumerate(pieces)}, unk_token="[UNK]", max_input_chars_per_word=100))
+    reference.normalizer, reference.pre_tokenizer = normalizers.BertNormalizer(lowercase=True), pre_tokenizers.BertPreTokenizer()
     ids, lengths = Tokenizer(vocabulary).encode([text], 300)
     assert ids[0, : lengths[0]].tolist() == reference.encode(text, add_special_tokens=False).ids
 
