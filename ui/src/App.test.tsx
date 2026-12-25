@@ -12,7 +12,7 @@ const post = {
   votes: 1,
   tags: ["battery"],
   tone: "negative",
-  why: { matching_words: { batteri: 4.2, drain: 3.1 }, words: 7.3, meaning: 0.81, reranker: 0.97 },
+  why: { matching_words: { batteri: 4.2, drain: 3.1 }, words: 7.3, meaning: 0.81, reranker: { place: 2, of: 20 } },
 };
 const mood = { posts: 50, negative: 0.5, neutral: 0.4, positive: 0.1 };
 const helpers = [
@@ -60,6 +60,7 @@ test("shows similar posts with the reasons, the people and the mood", async () =
   expect(screen.getByRole("status").textContent).toBe("1 post in 10 ms");
   expect(screen.getByText("batteri")).toBeTruthy();
   expect(screen.getByRole("meter", { name: /Same meaning/ }).getAttribute("value")).toBe("0.81");
+  expect(screen.getByText("The model that reads both texts placed it 2nd of 20.")).toBeTruthy();
   const people = screen.getByRole("region", { name: "People who can help" });
   expect(within(people).getByRole("link", { name: "Drain in standby" })).toBeTruthy();
   expect(within(people).getByText("Active on this topic")).toBeTruthy();

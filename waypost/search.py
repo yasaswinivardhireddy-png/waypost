@@ -48,6 +48,8 @@ def blend(ids: NDArray[np.integer], words: NDArray[np.floating], meaning: NDArra
 def mix(r: Ranking, relevance: NDArray[np.floating], share: float) -> Ranking:
     """Reorders the first candidates by a weighted sum of the reranker's opinion (`share`) and their first score."""
     n = len(relevance)
+    # For the usual low scores the sigmoid is close to exp(), as in the softmax of the training: it stretches the
+    # differences between good candidates and shrinks those between bad ones.
     scores = share / (1 + np.exp(-relevance)) + (1 - share) * r.scores[:n]
     top = np.argsort(-scores, kind="stable")
     order = np.concatenate([top, np.arange(n, len(r.ids))])

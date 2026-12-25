@@ -79,7 +79,7 @@ def test_search_explains_its_results(client):
     assert first["title"].startswith("Battery drains") and first["url"].startswith("https://phones.stackexchange.com/q/")
     assert first["answers"] == 1 and first["tags"] == ["battery"]
     assert list(first["why"]["matching_words"])[:2] == ["Battery", "drains"] or set(first["why"]["matching_words"]) >= {"Battery", "drains"}
-    assert 0 < first["why"]["reranker"] < 1 and set(found["took_ms"]) == {"read question", "find candidates", "rerank"}
+    assert first["why"]["reranker"] == {"place": 1, "of": 20} and set(found["took_ms"]) == {"read question", "find candidates", "rerank"}
     mood = found["mood"]
     assert mood["posts"] == 50 and mood["negative"] > 0 and mood["negative"] + mood["neutral"] + mood["positive"] == pytest.approx(1)
 

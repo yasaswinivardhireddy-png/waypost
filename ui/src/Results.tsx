@@ -1,5 +1,9 @@
 import type { Post } from "./api";
 
+const endings: Record<string, string> = { one: "st", two: "nd", few: "rd", other: "th" };
+const rules = new Intl.PluralRules("en", { type: "ordinal" });
+const ordinal = (n: number) => `${n}${endings[rules.select(n)]}`;
+
 function Share({ label, value, help }: { label: string; value: number; help: string }) {
   return (
     <div className="share">
@@ -16,7 +20,11 @@ function Why({ post }: { post: Post }) {
     <details>
       <summary>Why is this here?</summary>
       <Share label="Same meaning" value={Math.max(0, post.why.meaning)} help="similarity of the question and the post" />
-      {post.why.reranker !== null && <Share label="Answers it" value={post.why.reranker} help="opinion of the model that read both" />}
+      {post.why.reranker && (
+        <p>
+          The model that reads both texts placed it {ordinal(post.why.reranker.place)} of {post.why.reranker.of}.
+        </p>
+      )}
       <p>
         {words.length ? "Shared words, strongest first: " : "It shares no words with your question."}
         {words.map(([word, score]) => (

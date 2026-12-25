@@ -15,7 +15,7 @@ export interface Post {
   votes: number;
   tags: string[];
   tone: Tone;
-  why: { matching_words: Record<string, number>; words: number; meaning: number; reranker: number | null };
+  why: { matching_words: Record<string, number>; words: number; meaning: number; reranker: { place: number; of: number } | null };
 }
 
 export interface SearchResponse {

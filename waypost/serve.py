@@ -120,7 +120,9 @@ def create_app(folders: list[Path], models: Models, page: Path | None = None) ->
                 "why": {
                     "matching_words": {spelled.get(t, t): round(v, 2) for t, v in sorted(s.text.explain(q, i).items(), key=lambda x: -x[1]) if v > 0},
                     "words": round(float(found.words[rank]), 2), "meaning": round(float(found.meaning[rank]), 3),
-                    "reranker": round(float(1 / (1 + np.exp(-found.relevance[rank]))), 3) if rank < len(found.relevance) else None,
+                    # The reranker learned to compare posts, so its score alone means little. Its order of the posts does.
+                    "reranker": {"place": 1 + int((found.relevance > found.relevance[rank]).sum()), "of": len(found.relevance)}
+                    if rank < len(found.relevance) else None,
                 },
             })  # fmt: skip
         # The mood of the discussion is a summary over many posts. It never changes the order of the results.
