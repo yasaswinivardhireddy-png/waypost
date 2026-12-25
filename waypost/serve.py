@@ -71,6 +71,11 @@ def excerpt(text: str, question: str, width: int = 240) -> str:
     return ("… " if begin else "") + part[: part.rfind(" ")] + " …" if begin + width < len(text) else "… " + text[begin:]
 
 
+def spelled_out(question: str) -> dict[str, str]:
+    """The word in the question behind each index term: "googl" -> "Google"."""
+    return {term: word.strip(".,;:!?()\"'") for word in reversed(question.split()) for term in analyze(word)}
+
+
 def create_app(folders: list[Path], models: Models, ranker: Ranker, page: Path | None = None) -> FastAPI:
     app = FastAPI(title="Waypost", description="Finds the post that already answers a question, or the people who can.")
     collections = {f.name: open_collection(f, models) for f in folders}
@@ -107,14 +112,14 @@ def create_app(folders: list[Path], models: Models, ranker: Ranker, page: Path |
         else:
             order = np.argsort(-(found.words if mode == "words" else found.meaning), kind="stable")
             found = type(found)(found.ids[order], found.scores[order], found.words[order], found.meaning[order])
-        results = []
+        results, spelled = [], spelled_out(q)
         for rank, i in enumerate(found.ids[:k].tolist()):
             tone = int(c.tone[i].argmax())
             results.append({
                 "title": c.posts.titles[i], "excerpt": excerpt(c.posts.bodies[i], q), "url": f"{address(community)}/q/{c.posts.question_ids[i]}",
                 "answers": int(c.answers[i]), "votes": int(c.posts.question_scores[i]), "tags": c.posts.tags[i].split(), "tone": TONES[tone],
                 "why": {
-                    "matching_words": {t: round(v, 2) for t, v in sorted(s.text.explain(q, i).items(), key=lambda x: -x[1]) if v > 0},
+                    "matching_words": {spelled.get(t, t): round(v, 2) for t, v in sorted(s.text.explain(q, i).items(), key=lambda x: -x[1]) if v > 0},
                     "words": round(float(found.words[rank]), 2), "meaning": round(float(found.meaning[rank]), 3),
                     "reranker": round(float(1 / (1 + np.exp(-found.relevance[rank]))), 3) if rank < len(found.relevance) else None,
                 },
