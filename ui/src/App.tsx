@@ -129,7 +129,7 @@ export function App() {
             <Results posts={found.results} />
             <div>
               {people && <People people={people} />}
-              {count > 0 && <Mood mood={found.mood} />}
+              {count > 0 && found.mood && <Mood mood={found.mood} />}
             </div>
           </div>
         )}

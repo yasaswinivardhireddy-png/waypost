@@ -2,7 +2,7 @@ import type { SearchResponse, Tone } from "./api";
 
 const LABELS: Record<Tone, string> = { negative: "Frustrated", neutral: "Neutral", positive: "Happy" };
 
-export function Mood({ mood }: { mood: SearchResponse["mood"] }) {
+export function Mood({ mood }: { mood: NonNullable<SearchResponse["mood"]> }) {
   const tones = Object.keys(LABELS) as Tone[];
   return (
     <section aria-labelledby="mood" className="panel">

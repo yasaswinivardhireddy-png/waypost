@@ -119,7 +119,8 @@ the [risk assessment](docs/risk-assessment.md) and the [model cards](docs/model-
 
 ## Try it
 
-You need Python 3.11 or later, a C++20 compiler and CMake. The published models are downloaded on first use.
+You need Python 3.11 or later, Node.js, a C++20 compiler and CMake. Run the commands in the folder of this repository. The
+published models are downloaded on first use.
 
 ```bash
 pip install '.[serve]'

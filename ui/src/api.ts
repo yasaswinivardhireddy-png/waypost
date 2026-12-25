@@ -14,13 +14,13 @@ export interface Post {
   answers: number;
   votes: number;
   tags: string[];
-  tone: Tone;
+  tone: Tone | null;
   why: { matching_words: Record<string, number>; words: number; meaning: number; reranker: { place: number; of: number } | null };
 }
 
 export interface SearchResponse {
   results: Post[];
-  mood: { posts: number } & Record<Tone, number>;
+  mood: ({ posts: number } & Record<Tone, number>) | null; // Null if the community was indexed without tone.
   took_ms: Record<string, number>;
 }
 

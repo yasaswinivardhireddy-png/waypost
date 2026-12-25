@@ -187,10 +187,14 @@ def serve(a: argparse.Namespace) -> None:
     from .encoders import Models
     from .serve import create_app
 
-    models = Models(models_folder(a), a.threads, processes=a.processes)
-    collections = sorted(f for f in a.index.iterdir() if (f / "text.idx").exists())
-    page = Path(__file__).parent.parent / "ui" / "dist"
-    uvicorn.run(create_app(collections, models, page), host=a.host, port=a.port, log_level="warning")
+    collections = sorted(f.parent for f in a.index.glob("*/names.json"))
+    if not collections:
+        raise SystemExit(f"There is no index in {a.index}. Build one with `waypost index`.")
+    app = create_app(collections, Models(models_folder(a), a.threads, processes=a.processes), a.page)
+    if not a.page.is_dir():
+        print(f"There is no web page in {a.page}, only the API. Build it with: npm ci --prefix ui && npm run build --prefix ui")
+    print(f"Listening on http://{a.host}:{a.port}", flush=True)
+    uvicorn.run(app, host=a.host, port=a.port, log_level="warning")
 
 
 def main() -> None:
@@ -261,7 +265,8 @@ def main() -> None:
     p.add_argument("--output", type=Path)
 
     p = command(serve, "Start the web page and the API.", models=True)
-    p.add_argument("--index", type=Path, default=Path("data/index"))
+    p.add_argument("--index", type=Path, default=Path("data/index"), help="folder with one or more indexed communities")
+    p.add_argument("--page", type=Path, default=Path("ui/dist"), help="folder with the built web page")
     p.add_argument("--host", default="127.0.0.1")
     p.add_argument("--port", type=int, default=8000)
 

@@ -25,7 +25,7 @@ class Collection:
 
     posts: Community
     searcher: Searcher
-    tone: NDArray[np.float32]  # P(negative), P(neutral), P(positive) of each question.
+    tone: NDArray[np.float32] | None  # P(negative), P(neutral), P(positive) of each question, if the index has them.
     answers: NDArray[np.int64]  # Answers per question.
     people: People
     ranker: Ranker
@@ -70,7 +70,7 @@ def open_collection(folder: Path, models: Models) -> Collection:
     return Collection(
         posts=posts,
         searcher=searcher,
-        tone=np.load(folder / "tone.npy"),
+        tone=np.load(folder / "tone.npy") if (folder / "tone.npy").exists() else None,
         answers=np.bincount(posts.answer_questions, minlength=len(posts.titles)),
         people=People(posts),
         ranker=Ranker.load(folder / "people.json"),

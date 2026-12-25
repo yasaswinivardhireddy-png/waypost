@@ -22,9 +22,11 @@ const helpers = [
 
 let calls: URL[];
 let results: unknown[];
+let moodOrNot: typeof mood | null;
 beforeEach(() => {
   calls = [];
   results = [post];
+  moodOrNot = mood;
   window.history.replaceState(null, "", "/");
   vi.stubGlobal("fetch", (path: string) => {
     const url = new URL(path, "http://localhost");
@@ -35,7 +37,7 @@ beforeEach(() => {
         { name: "android", questions: 58621, people: 9000 },
         { name: "webmasters", questions: 38235, people: 8000 },
       ],
-      "/api/search": { results, mood, took_ms: { "read question": 4, "find candidates": 6 } },
+      "/api/search": { results, mood: moodOrNot, took_ms: { "read question": 4, "find candidates": 6 } },
       "/api/people": { people: helpers },
     };
     return Promise.resolve(Response.json(answers[url.pathname]));
@@ -76,6 +78,13 @@ test("keeps the search in the address and repeats it for another ranking or comm
   await screen.findByText("1 post in 10 ms");
   const last = calls.filter((c) => c.pathname === "/api/search").at(-1)!;
   expect(Object.fromEntries(last.searchParams)).toEqual({ community: "webmasters", q: "battery drain", mode: "words" });
+});
+
+test("leaves out the mood if the community has none", async () => {
+  moodOrNot = null;
+  await searchFor("battery drain");
+  await screen.findByRole("link", { name: post.title });
+  expect(screen.queryByRole("region", { name: "Mood of the discussion" })).toBeNull();
 });
 
 test("explains problems and empty results", async () => {

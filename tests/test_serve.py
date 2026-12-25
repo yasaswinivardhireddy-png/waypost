@@ -1,6 +1,7 @@
 """The HTTP API on a tiny community, with stand-ins for the models."""
 
 import json
+import shutil
 
 import numpy as np
 import pytest
@@ -10,7 +11,7 @@ pytest.importorskip("onnxruntime")
 
 from fastapi.testclient import TestClient
 
-from waypost import collection
+from waypost import cli, collection
 from waypost.engine import analyze
 from waypost.people import FEATURES
 from waypost.serve import create_app, excerpt, spelled_out
@@ -50,7 +51,7 @@ class Models:
 
 
 @pytest.fixture(scope="module")
-def client(tmp_path_factory):
+def index(tmp_path_factory):
     dump = tmp_path_factory.mktemp("dump") / "phones"
     dump.mkdir()
     rows = []
@@ -69,6 +70,12 @@ def client(tmp_path_factory):
     (dump / "Users.xml").write_text(f"<users>\n{names}\n</users>\n", encoding="utf-8")
     folder, models = tmp_path_factory.mktemp("index") / "phones", Models()
     collection.build(dump, folder, models, progress=lambda _: None)
+    return folder, models
+
+
+@pytest.fixture(scope="module")
+def client(index):
+    folder, models = index
     return TestClient(create_app([folder], models))
 
 
@@ -89,6 +96,32 @@ def test_other_rankings_skip_the_reranker(client):
         found = client.get("/api/search", params={"community": "phones", "q": "wifi keeps dropping", "mode": mode}).json()
         assert found["results"][0]["title"].startswith("Wifi keeps dropping") and found["results"][0]["why"]["reranker"] is None
         assert "rerank" not in found["took_ms"]
+
+
+def test_an_index_without_tone_works_too(index, tmp_path):
+    folder, models = index
+    other = shutil.copytree(folder, tmp_path / "phones")
+    (other / "tone.npy").unlink()
+    found = TestClient(create_app([other], models)).get("/api/search", params={"community": "phones", "q": "battery drains"}).json()
+    assert found["mood"] is None and len(found["results"]) == 10 and found["results"][0]["tone"] is None
+
+
+def test_serve_finds_the_page_in_the_current_folder(index, tmp_path, monkeypatch, capsys):
+    folder, models = index
+    served = []
+    monkeypatch.setattr("uvicorn.run", lambda app, **_: served.append(app))
+    monkeypatch.setattr("waypost.encoders.Models", lambda *_, **__: models)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("sys.argv", ["waypost", "serve", "--models", "unused", "--index", str(folder.parent)])
+    cli.main()
+    assert "only the API" in capsys.readouterr().out and TestClient(served[0]).get("/").status_code == 404
+    (tmp_path / "ui" / "dist").mkdir(parents=True)
+    (tmp_path / "ui" / "dist" / "index.html").write_text("<h1>Waypost</h1>", encoding="utf-8")
+    cli.main()
+    assert "Waypost" in TestClient(served[1]).get("/").text and TestClient(served[1]).get("/healthz").status_code == 200
+    monkeypatch.setattr("sys.argv", ["waypost", "serve", "--models", "unused", "--index", str(tmp_path)])
+    with pytest.raises(SystemExit, match="waypost index"):
+        cli.main()
 
 
 def test_people_come_with_evidence_and_without_scores_of_their_tone(client):

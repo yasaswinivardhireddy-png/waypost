@@ -113,10 +113,10 @@ def create_app(folders: list[Path], models: Models, page: Path | None = None) ->
             found = type(found)(found.ids[order], found.scores[order], found.words[order], found.meaning[order])
         results, spelled = [], spelled_out(q)
         for rank, i in enumerate(found.ids[:k].tolist()):
-            tone = int(c.tone[i].argmax())
             results.append({
                 "title": c.posts.titles[i], "excerpt": excerpt(c.posts.bodies[i], q), "url": f"{address(community)}/q/{c.posts.question_ids[i]}",
-                "answers": int(c.answers[i]), "votes": int(c.posts.question_scores[i]), "tags": c.posts.tags[i].split(), "tone": TONES[tone],
+                "answers": int(c.answers[i]), "votes": int(c.posts.question_scores[i]), "tags": c.posts.tags[i].split(),
+                "tone": TONES[int(c.tone[i].argmax())] if c.tone is not None else None,
                 "why": {
                     "matching_words": {spelled.get(t, t): round(v, 2) for t, v in sorted(s.text.explain(q, i).items(), key=lambda x: -x[1]) if v > 0},
                     "words": round(float(found.words[rank]), 2), "meaning": round(float(found.meaning[rank]), 3),
@@ -126,12 +126,12 @@ def create_app(folders: list[Path], models: Models, page: Path | None = None) ->
                 },
             })  # fmt: skip
         # The mood of the discussion is a summary over many posts. It never changes the order of the results.
-        related = found.ids[:50]
-        mood = np.bincount(c.tone[related].argmax(1), minlength=3) / max(1, len(related))
-        return {
-            "results": results, "mood": {"posts": len(related), **{t: round(float(x), 2) for t, x in zip(TONES, mood, strict=True)}},
-            "took_ms": {k: round(v * 1e3, 1) for k, v in took.items()},
-        }  # fmt: skip
+        mood = None
+        if c.tone is not None:
+            related = found.ids[:50]
+            shares = np.bincount(c.tone[related].argmax(1), minlength=3) / max(1, len(related))
+            mood = {"posts": len(related), **{t: round(float(x), 2) for t, x in zip(TONES, shares, strict=True)}}
+        return {"results": results, "mood": mood, "took_ms": {k: round(v * 1e3, 1) for k, v in took.items()}}
 
     @app.get("/api/people")
     def people(
