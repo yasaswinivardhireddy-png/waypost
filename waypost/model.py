@@ -77,6 +77,12 @@ class Encoder(nn.Module):
         return x
 
 
+def average(vectors: Tensor, mask: Tensor) -> Tensor:
+    """Mean of the token vectors of each text, in full precision."""
+    weights = mask[..., None].float()
+    return (vectors.float() * weights).sum(1) / weights.sum(1).clamp(min=1)
+
+
 class Retriever(nn.Module):
     """Maps a text to a unit vector. Texts that answer each other end up close together."""
 
@@ -85,20 +91,35 @@ class Retriever(nn.Module):
         self.encoder = Encoder(c)
 
     def forward(self, ids: Tensor, mask: Tensor) -> Tensor:
-        weights = mask[..., None].float()
-        x = (self.encoder(ids, mask).float() * weights).sum(1) / weights.sum(1).clamp(min=1)
-        return F.normalize(x, dim=-1)
+        return F.normalize(average(self.encoder(ids, mask), mask), dim=-1)
 
 
-class Classifier(nn.Module):
-    """Scores a text, or a pair of texts, from the first token. One output gives a relevance score."""
+class Labeler(nn.Module):
+    """Sorts a text into classes, from the mean of its token vectors.
 
-    def __init__(self, c: Config, outputs: int = 1) -> None:
+    The first token, which is more common for this, is a poor start here: in the MiniLM checkpoint it is almost the same
+    for every text (cosine 0.998).
+    """
+
+    def __init__(self, c: Config, outputs: int = 3) -> None:
+        super().__init__()
+        self.encoder, self.head = Encoder(c), nn.Linear(c.hidden_size, outputs)
+
+    def forward(self, ids: Tensor, mask: Tensor) -> Tensor:
+        x = average(self.encoder(ids, mask), mask)
+        with torch.autocast("cpu", enabled=False):
+            return self.head(F.dropout(x, self.encoder.config.hidden_dropout_prob, self.training))
+
+
+class Reranker(nn.Module):
+    """Scores how well a document answers a question, from the first token of the pair."""
+
+    def __init__(self, c: Config) -> None:
         super().__init__()
         self.encoder, self.pooler = Encoder(c), nn.Linear(c.hidden_size, c.hidden_size)
-        self.head = nn.Linear(c.hidden_size, outputs)
+        self.head = nn.Linear(c.hidden_size, 1)
 
-    def forward(self, ids: Tensor, mask: Tensor, types: Tensor | None = None) -> Tensor:
+    def forward(self, ids: Tensor, mask: Tensor, types: Tensor) -> Tensor:
         x = torch.tanh(self.pooler(self.encoder(ids, mask, types)[:, 0]))
         return self.head(F.dropout(x, self.encoder.config.hidden_dropout_prob, self.training)).float()
 
@@ -122,12 +143,12 @@ def _our_name(name: str) -> str | None:
     return f"{_NAMES[module]}.{kind}" if module in _NAMES else None
 
 
-M = TypeVar("M", Retriever, Classifier)
+M = TypeVar("M", Retriever, Reranker, Labeler)
 
 
-def load(kind: type[M], folder: Path, **options: int) -> M:
+def load(kind: type[M], folder: Path) -> M:
     """Loads a model from a folder written by save() or downloaded from Hugging Face. A missing head stays random."""
-    model = kind(Config.read(folder), **options)
+    model = kind(Config.read(folder))
     if (folder / "model.safetensors").exists():
         state = load_file(folder / "model.safetensors")
     else:
@@ -142,7 +163,7 @@ def load(kind: type[M], folder: Path, **options: int) -> M:
     return model
 
 
-def save(model: Retriever | Classifier, folder: Path) -> None:
+def save(model: Retriever | Reranker | Labeler, folder: Path) -> None:
     folder.mkdir(parents=True, exist_ok=True)
     save_file({k: v.contiguous() for k, v in model.state_dict().items()}, folder / "model.safetensors")
     (folder / "config.json").write_text(json.dumps(asdict(model.encoder.config), indent=2) + "\n", encoding="utf-8")

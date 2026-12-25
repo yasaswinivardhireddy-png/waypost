@@ -64,7 +64,7 @@ def batches(p: Pairs, size: int, epochs: float, seed: int) -> list[NDArray[np.in
 
 
 @torch.no_grad()
-def embed(model: Retriever, ids: NDArray[np.uint16], limit: int | None = None, batch: int = 64) -> torch.Tensor:
+def embed(model: Retriever, ids: NDArray[np.uint16], limit: int | None = None, mixed: bool = False, batch: int = 64) -> torch.Tensor:
     """Vectors of tokenized texts, split over the workers. Texts of similar length are embedded together."""
     was_training = model.training
     model.eval()
@@ -74,50 +74,45 @@ def embed(model: Retriever, ids: NDArray[np.uint16], limit: int | None = None, b
     for number, i in enumerate(range(0, len(ids), batch)):
         if number % workers == rank:
             rows = order[i : i + batch]
-            out[torch.from_numpy(rows)] = model(*trimmed(with_markers(ids[rows], limit)))
+            with precision(mixed):
+                out[torch.from_numpy(rows)] = model(*trimmed(with_markers(ids[rows], limit)))
     if workers > 1:
         dist.all_reduce(out)
     model.train(was_training)
     return out
 
 
-def evaluate(model: Retriever, p: Pairs, questions: int = 1200, limit: int | None = None) -> float:
+def evaluate(model: Retriever, p: Pairs, limit: int | None = None, mixed: bool = False, questions: int = 1200) -> float:
     """nDCG@10 on held-out communities, over the originals and hard negatives of a fixed sample of questions."""
     rows = np.random.default_rng(1).permutation(len(p.queries))[:questions]
     used, position = np.unique(np.concatenate([p.positives[rows], p.negatives[rows].ravel()]), return_inverse=True)
-    q, d = embed(model, p.queries[rows]), embed(model, p.documents[used], limit)
+    q, d = embed(model, p.queries[rows], mixed=mixed), embed(model, p.documents[used], limit, mixed)
     top = (q @ d.T).topk(10).indices.tolist()
     return float(np.mean([ndcg(ranking, {int(original): 1}) for ranking, original in zip(top, position[: len(rows)], strict=True)]))
 
 
 def contrastive_loss(q: torch.Tensor, d: torch.Tensor, q_groups: torch.Tensor, d_groups: torch.Tensor, temperature: float) -> torch.Tensor:
     """Cross-entropy of picking document i for question i. Other documents that also answer the question do not count."""
-    with torch.autocast("cpu", enabled=False):
-        logits = q.float() @ d.float().T / temperature
+    logits = q @ d.T / temperature
     same = q_groups[:, None] == d_groups[None]
     same[torch.arange(len(q)), torch.arange(len(q))] = False
     return F.cross_entropy(logits.masked_fill(same, -torch.inf), torch.arange(len(q)))
 
 
 def _train(rank: int, workers: int, s: Settings) -> None:
-    with precision(s.mixed):
-        _train_model(rank, workers, s)
-
-
-def _train_model(rank: int, workers: int, s: Settings) -> None:
     torch.manual_seed(s.seed + rank)
     p, development = Pairs.load(s.data), Pairs.load(s.development)
     plan = batches(p, s.batch, s.epochs, s.seed)
     model = load(Retriever, s.base).train()
-    optimizer, log = Optimizer(model, s.rate, len(plan)), Log(s.output / "log.jsonl", rank, s)
-    log({"steps": len(plan), "pairs": len(p.queries), "development_ndcg": evaluate(model, development, limit=s.document_tokens)})
+    optimizer, log = Optimizer(model, s.rate, len(plan), s.mixed), Log(s.output / "log.jsonl", rank, s)
+    log({"steps": len(plan), "pairs": len(p.queries), "development_ndcg": evaluate(model, development, s.document_tokens, s.mixed)})
     random = np.random.default_rng(s.seed)
     average = 0.0
     for step, rows in enumerate(plan, 1):
         negatives = p.negatives[rows, random.integers(p.negatives.shape[1], size=len(rows))]
         mine = share(len(rows), rank, workers)
-        q = optimizer.model(*trimmed(with_markers(p.queries[rows[mine]])))
-        d = optimizer.model(*trimmed(with_markers(p.documents[np.concatenate([p.positives[rows[mine]], negatives[mine]])], s.document_tokens)))
+        q = optimizer.forward(*trimmed(with_markers(p.queries[rows[mine]])))
+        d = optimizer.forward(*trimmed(with_markers(p.documents[np.concatenate([p.positives[rows[mine]], negatives[mine]])], s.document_tokens)))
         half = len(d) // 2
         everything = torch.cat([gather(d[:half]), gather(d[half:])])
         groups = torch.from_numpy(p.document_groups[np.concatenate([p.positives[rows], negatives])])
@@ -127,7 +122,7 @@ def _train_model(rank: int, workers: int, s: Settings) -> None:
         if step % 10 == 0 or step == len(plan):
             log({"step": step, "loss": round(average, 4)})
         if step == len(plan) // 2 or step == len(plan):
-            log({"step": step, "development_ndcg": evaluate(model, development, limit=s.document_tokens)})
+            log({"step": step, "development_ndcg": evaluate(model, development, s.document_tokens, s.mixed)})
             if rank == 0:
                 save(model, s.output)
 

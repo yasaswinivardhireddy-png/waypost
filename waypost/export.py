@@ -9,13 +9,9 @@ from pathlib import Path
 import torch
 from torch import Tensor, nn
 
-from .model import Classifier, Retriever, load
+from .model import Labeler, Reranker, Retriever, load
 
-KINDS: dict[str, tuple[type[Retriever] | type[Classifier], dict[str, int]]] = {
-    "retriever": (Retriever, {}),
-    "reranker": (Classifier, {}),
-    "sentiment": (Classifier, {"outputs": 3}),
-}
+KINDS: dict[str, type[Retriever] | type[Reranker] | type[Labeler]] = {"retriever": Retriever, "reranker": Reranker, "sentiment": Labeler}
 
 
 class _Probabilities(nn.Module):
@@ -32,8 +28,7 @@ def export(name: str, trained: Path, output: Path) -> Path:
     from onnxruntime.quantization import QuantType, quantize_dynamic
     from onnxruntime.quantization.shape_inference import quant_pre_process
 
-    kind, options = KINDS[name]
-    model: nn.Module = load(kind, trained, **options).eval()  # type: ignore[type-var]
+    model: nn.Module = load(KINDS[name], trained).eval()  # type: ignore[type-var]
     inputs = {"ids": torch.randint(1000, 2000, (3, 17)), "mask": torch.ones(3, 17, dtype=torch.int64)}
     if name == "reranker":
         inputs["types"] = torch.zeros(3, 17, dtype=torch.int64)

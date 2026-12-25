@@ -37,7 +37,11 @@ def _start(rank: int, worker: Callable[..., None], settings: Any, workers: int, 
 
 
 def precision(mixed: bool) -> torch.autocast:
-    """Matrix products in bfloat16 where the processor supports it well, such as recent ARM servers. Weights stay float32."""
+    """Matrix products in bfloat16 where the processor supports it well, such as recent ARM servers. Weights stay float32.
+
+    Open this around a forward pass, never around a training loop. Inside one block PyTorch keeps the bfloat16 copies of
+    the weights, so later passes would not see what the optimizer has changed.
+    """
     return torch.autocast("cpu", torch.bfloat16, enabled=mixed)
 
 
@@ -52,13 +56,17 @@ def gather(local: Tensor) -> Tensor:
 class Optimizer:
     """AdamW with a linear warm-up, a linear decay and gradient clipping, for a model shared by all workers."""
 
-    def __init__(self, model: nn.Module, rate: float, steps: int, warmup: float = 0.1) -> None:
-        self.model = DistributedDataParallel(model)
+    def __init__(self, model: nn.Module, rate: float, steps: int, mixed: bool = False, warmup: float = 0.1) -> None:
+        self.model, self.mixed = DistributedDataParallel(model), mixed
         decayed = [p for p in model.parameters() if p.ndim > 1]
         plain = [p for p in model.parameters() if p.ndim <= 1]
         self.adam = torch.optim.AdamW([{"params": decayed, "weight_decay": 0.01}, {"params": plain, "weight_decay": 0.0}], lr=rate)
         first = max(1, int(steps * warmup))
         self.schedule = torch.optim.lr_scheduler.LambdaLR(self.adam, lambda s: min((s + 1) / first, max(0.0, (steps - s) / max(1, steps - first))))
+
+    def forward(self, *inputs: Tensor) -> Tensor:
+        with precision(self.mixed):
+            return self.model(*inputs)
 
     def step(self, loss: Tensor) -> None:
         self.adam.zero_grad(set_to_none=True)

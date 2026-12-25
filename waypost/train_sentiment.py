@@ -16,9 +16,9 @@ from torch import Tensor
 from torch.nn import functional as F
 
 from . import sentiment as data
-from .audit import audit
+from .audit import Predict, audit
 from .engine import Tokenizer
-from .model import Classifier, load, save
+from .model import Labeler, load, save
 from .train_retriever import with_markers
 from .training import Log, Optimizer, launch, precision, share, trimmed
 
@@ -31,9 +31,9 @@ class Settings:
     base: Path
     output: Path
     fair: bool = True
-    batch: int = 32
+    batch: int = 64
     epochs: int = 3
-    rate: float = 5e-5
+    rate: float = 1e-4
     consistency: float = 2.0  # Weight of the demand that both versions of a text get the same answer.
     statements: int = 3000
     threads: int = 2
@@ -42,7 +42,7 @@ class Settings:
 
 
 @torch.no_grad()
-def predict(model: Classifier, tokenizer: Tokenizer, texts: Sequence[str], batch: int = 128) -> NDArray[np.floating]:
+def predict(model: Labeler, tokenizer: Tokenizer, texts: Sequence[str], mixed: bool = False, batch: int = 128) -> NDArray[np.floating]:
     """P(negative), P(neutral) and P(positive) for each text, split over the workers."""
     was_training = model.training
     model.eval()
@@ -53,19 +53,20 @@ def predict(model: Classifier, tokenizer: Tokenizer, texts: Sequence[str], batch
     for number, i in enumerate(range(0, len(texts), batch)):
         if number % workers == rank:
             rows = order[i : i + batch]
-            out[torch.from_numpy(rows)] = model(*trimmed(with_markers(ids[rows].astype(np.uint16)))).softmax(-1)
+            with precision(mixed):
+                out[torch.from_numpy(rows)] = model(*trimmed(with_markers(ids[rows].astype(np.uint16)))).softmax(-1)
     if workers > 1:
         dist.all_reduce(out)
     model.train(was_training)
     return out.numpy()
 
 
-def evaluate(model: Classifier, tokenizer: Tokenizer, folder: Path, split: str) -> dict[str, float]:
+def evaluate(predict: Predict, folder: Path, split: str) -> dict[str, float]:
     tweets = data.load_tweets(folder, split)
-    result = {"tweets_macro_recall": data.macro_recall(tweets.labels, predict(model, tokenizer, tweets.texts).argmax(1))}
+    result = {"tweets_macro_recall": data.macro_recall(tweets.labels, predict(tweets.texts).argmax(1))}
     if split == "test":
         posts = data.load_stack_overflow(folder, "test")
-        result["stack_overflow_macro_f1"] = data.macro_f1(posts.labels, predict(model, tokenizer, posts.texts).argmax(1))
+        result["stack_overflow_macro_f1"] = data.macro_f1(posts.labels, predict(posts.texts).argmax(1))
     return result
 
 
@@ -76,20 +77,16 @@ def disagreement(a: Tensor, b: Tensor) -> Tensor:
 
 
 def _train(rank: int, workers: int, s: Settings) -> None:
-    with precision(s.mixed):
-        _train_model(rank, workers, s)
-
-
-def _train_model(rank: int, workers: int, s: Settings) -> None:
     torch.manual_seed(s.seed + rank)
     rng = random.Random(s.seed)
     examples = data.load_tweets(s.data, "train") + data.load_stack_overflow(s.data, "train")
     if s.fair:
         examples = examples + data.statements(s.statements, s.seed)
-    model, tokenizer = load(Classifier, s.base, outputs=3).train(), Tokenizer(s.base / "vocab.txt")
+    model, tokenizer = load(Labeler, s.base).train(), Tokenizer(s.base / "vocab.txt")
     steps = len(examples.texts) // s.batch
-    optimizer, log = Optimizer(model, s.rate, steps * s.epochs), Log(s.output / "log.jsonl", rank, s)
+    optimizer, log = Optimizer(model, s.rate, steps * s.epochs, s.mixed), Log(s.output / "log.jsonl", rank, s)
     log({"steps": steps * s.epochs, "examples": len(examples.texts)})
+    answer = lambda texts: predict(model, tokenizer, texts, s.mixed)
 
     average = 0.0
     for epoch in range(s.epochs):
@@ -102,7 +99,7 @@ def _train_model(rank: int, workers: int, s: Settings) -> None:
             paired = [i for i in mine if others[i] is not None]
             batch = [texts[i] for i in mine] + [others[i] or "" for i in paired]
             ids, _ = tokenizer.encode(batch, TOKENS, threads=1)
-            logits = optimizer.model(*trimmed(with_markers(ids.astype(np.uint16))))
+            logits = optimizer.forward(*trimmed(with_markers(ids.astype(np.uint16))))
             labels = torch.from_numpy(examples.labels[rows[[*mine, *paired]]])
             loss = F.cross_entropy(logits, labels)
             if paired:
@@ -111,9 +108,9 @@ def _train_model(rank: int, workers: int, s: Settings) -> None:
             average = loss.item() if epoch == step == 0 else 0.98 * average + 0.02 * loss.item()
             if (step + 1) % 200 == 0:
                 log({"epoch": epoch + 1, "step": step + 1, "loss": round(average, 4)})
-        log({"epoch": epoch + 1, **evaluate(model, tokenizer, s.data, "val")})
+        log({"epoch": epoch + 1, **evaluate(answer, s.data, "val")})
 
-    result = evaluate(model, tokenizer, s.data, "test") | audit(lambda texts: predict(model, tokenizer, texts), s.data)
+    result = evaluate(answer, s.data, "test") | audit(answer, s.data)
     log({"test": {k: round(v, 5) for k, v in result.items()}})
     if rank == 0:
         save(model, s.output)

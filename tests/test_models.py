@@ -8,11 +8,12 @@ import pytest
 torch = pytest.importorskip("torch")
 
 from waypost import audit, sentiment  # noqa: E402
-from waypost.model import CLS, SEP, Classifier, Config, Retriever, load, save  # noqa: E402
+from waypost.model import CLS, SEP, Config, Labeler, Reranker, Retriever, load, save  # noqa: E402
 from waypost.pairs import Pairs  # noqa: E402
 from waypost.train_reranker import join  # noqa: E402
 from waypost.train_retriever import batches, contrastive_loss, with_markers  # noqa: E402
 from waypost.train_sentiment import disagreement  # noqa: E402
+from waypost.training import Optimizer  # noqa: E402
 
 SMALL = Config(vocab_size=200, hidden_size=32, num_hidden_layers=2, num_attention_heads=4, intermediate_size=64, max_position_embeddings=64)
 
@@ -21,8 +22,10 @@ def test_padding_does_not_change_the_result():
     torch.manual_seed(0)
     ids = torch.randint(1, 200, (1, 12))
     padded = torch.nn.functional.pad(ids, (0, 9))
-    for model in (Retriever(SMALL).eval(), Classifier(SMALL, 3).eval()):
+    for model in (Retriever(SMALL).eval(), Labeler(SMALL).eval()):
         assert torch.allclose(model(ids, ids != 0), model(padded, padded != 0), atol=1e-5)
+    model = Reranker(SMALL).eval()
+    assert torch.allclose(model(ids, ids != 0, ids * 0), model(padded, padded != 0, padded * 0), atol=1e-5)
 
 
 def test_retriever_returns_unit_vectors_and_learns():
@@ -68,10 +71,10 @@ def test_batches_hold_one_community_each():
 
 
 def test_models_survive_saving(tmp_path):
-    model = Classifier(SMALL, 3).eval()
+    model = Labeler(SMALL).eval()
     save(model, tmp_path)
     ids = torch.randint(1, 200, (2, 9))
-    assert torch.equal(load(Classifier, tmp_path, outputs=3).eval()(ids, ids != 0), model(ids, ids != 0))
+    assert torch.equal(load(Labeler, tmp_path).eval()(ids, ids != 0), model(ids, ids != 0))
 
 
 def test_disagreement_is_zero_only_for_equal_answers():
@@ -120,3 +123,26 @@ def test_metrics_for_three_classes():
     from sklearn.metrics import f1_score
 
     assert sentiment.macro_f1(labels, predicted) == pytest.approx(f1_score(labels, predicted, average="macro"))
+
+
+def test_mixed_precision_training_sees_the_new_weights(tmp_path):
+    """One autocast block around the whole loop looked fine but trained nothing: every pass used the first weights."""
+    import torch.distributed as dist
+
+    torch.manual_seed(0)
+    dist.init_process_group("gloo", init_method=(tmp_path / "rendezvous").as_uri(), rank=0, world_size=1)
+    try:
+        model = Labeler(SMALL).eval()  # No dropout, so that passes can be compared.
+        ids = torch.randint(1, 200, (8, 12))
+        labels = torch.arange(8) % 3
+        for mixed in (False, True):
+            optimizer = Optimizer(model, 1e-2, steps=20, mixed=mixed)
+            before = optimizer.forward(ids, ids != 0)
+            for _ in range(5):
+                loss = torch.nn.functional.cross_entropy(optimizer.forward(ids, ids != 0), labels)
+                optimizer.step(loss)
+            after, exact = optimizer.forward(ids, ids != 0), model(ids, ids != 0)
+            assert (after - before).abs().max() > 0.3
+            assert torch.allclose(after, exact, atol=0.1 if mixed else 1e-6)
+    finally:
+        dist.destroy_process_group()
