@@ -44,6 +44,8 @@ class InvertedIndex {
   // The same result by scoring every matching document. The reference for tests and benchmarks.
   std::vector<Hit> search_exhaustive(std::string_view query, size_t k, uint32_t low = 0, uint32_t high = UINT32_MAX,
                                      SearchStats* stats = nullptr) const;
+  // Scores of the given documents, 0 for those without any query term.
+  void score(std::string_view query, const uint32_t* documents, size_t n, float* out) const;
   // How much each query term contributes to a document's score.
   std::vector<TermScore> explain(std::string_view query, uint32_t document) const;
 

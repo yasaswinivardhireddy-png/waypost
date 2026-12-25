@@ -14,7 +14,7 @@ class Graph {
 
   struct Walk {
     float restart = 0.15f;     // Chance of returning to a seed at each step.
-    float tolerance = 1e-7f;   // Probability left unassigned per unit of node degree. Smaller is slower and more exact.
+    float tolerance = 1e-6f;   // Probability left unassigned per unit of node degree. Smaller is slower and more exact.
   };
 
   // Personalized PageRank from weighted seeds: the k most visited nodes with ids in [low, high), best first.

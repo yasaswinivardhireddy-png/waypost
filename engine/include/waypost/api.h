@@ -36,6 +36,7 @@ WP_API void wp_index_stats(const void* index, uint64_t out[4]);
 // read[i] is the number of postings decoded. exhaustive != 0 scores every match, for comparison.
 WP_API int wp_index_search(const void* index, const char* bytes, const uint64_t* offsets, size_t n, size_t k, uint32_t low, uint32_t high,
                            int exhaustive, unsigned threads, uint32_t* ids, float* scores, uint32_t* counts, uint64_t* read);
+WP_API int wp_index_score(const void* index, const char* query, size_t length, const uint32_t* ids, size_t n, float* scores);
 // "term\tscore\n" for each query term that the index knows. Returns the length needed.
 WP_API int64_t wp_index_explain(const void* index, const char* query, size_t length, uint32_t document, char* out, size_t capacity);
 

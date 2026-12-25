@@ -8,10 +8,9 @@
 namespace waypost {
 
 struct Graph::Scratch {
-  explicit Scratch(size_t n) : rank(n, 0), residual(n, 0), queued(n, 0) {}
+  explicit Scratch(size_t n) : rank(n, 0), residual(n, 0) {}
   std::vector<double> rank, residual;
-  std::vector<uint8_t> queued;
-  std::vector<uint32_t> touched, queue;
+  std::vector<uint32_t> touched;
 };
 
 Graph::Graph(uint32_t nodes, size_t edges, const uint32_t* from, const uint32_t* to, const float* weights) {
@@ -52,28 +51,33 @@ std::vector<Hit> Graph::personalized(const uint32_t* seeds, const float* seed_we
   const auto add = [&](uint32_t node, double mass) {
     if (s->rank[node] == 0 && s->residual[node] == 0) s->touched.push_back(node);
     s->residual[node] += mass;
-    if (!s->queued[node] && s->residual[node] > walk.tolerance * std::max(degrees_[node], 1e-12)) {
-      s->queued[node] = 1;
-      s->queue.push_back(node);
-    }
   };
   for (size_t i = 0; i < n; ++i)
     if (seed_weights[i] > 0) add(seeds[i], seed_weights[i] / total);
 
+  // Popular tags and people have thousands of edges. Lowering the threshold in stages lets mass collect on such a node
+  // before it is pushed, instead of pushing it again for every crumb that arrives.
   uint64_t count = 0;
-  for (size_t head = 0; head < s->queue.size(); ++head) {
-    const uint32_t u = s->queue[head];
-    s->queued[u] = 0;
-    const double mass = s->residual[u];
-    s->residual[u] = 0;
-    ++count;
-    if (degrees_[u] == 0) {  // Nowhere to go.
-      s->rank[u] += mass;
-      continue;
+  for (double threshold = std::max(1e-3, double{walk.tolerance});; threshold = std::max(threshold / 4, double{walk.tolerance})) {
+    for (bool active = true; active;) {
+      active = false;
+      for (size_t i = 0; i < s->touched.size(); ++i) {  // The list grows while the walk spreads.
+        const uint32_t u = s->touched[i];
+        const double mass = s->residual[u];
+        if (mass <= threshold * degrees_[u]) continue;
+        active = true;
+        ++count;
+        s->residual[u] = 0;
+        if (degrees_[u] == 0) {  // Nowhere to go.
+          s->rank[u] += mass;
+          continue;
+        }
+        s->rank[u] += walk.restart * mass;
+        const double share = (1 - walk.restart) * mass / degrees_[u];
+        for (uint64_t e = offsets_[u]; e < offsets_[u + 1]; ++e) add(targets_[e], share * weights_[e]);
+      }
     }
-    s->rank[u] += walk.restart * mass;
-    const double share = (1 - walk.restart) * mass / degrees_[u];
-    for (uint64_t e = offsets_[u]; e < offsets_[u + 1]; ++e) add(targets_[e], share * weights_[e]);
+    if (threshold <= walk.tolerance) break;
   }
 
   std::vector<Hit> all;
@@ -82,7 +86,6 @@ std::vector<Hit> Graph::personalized(const uint32_t* seeds, const float* seed_we
     s->rank[node] = s->residual[node] = 0;
   }
   s->touched.clear();
-  s->queue.clear();
   std::sort(all.begin(), all.end(), better);
   if (all.size() > k) all.resize(k);
   if (pushes) *pushes = count;

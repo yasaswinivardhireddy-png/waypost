@@ -620,6 +620,18 @@ std::vector<Hit> InvertedIndex::search_exhaustive(std::string_view query, size_t
   return std::move(top).sorted();
 }
 
+void InvertedIndex::score(std::string_view query, const uint32_t* ids, size_t n, float* out) const {
+  std::vector<uint32_t> sums(n, 0);
+  for (const QueryTerm& q : parse(query)) {
+    List list(*this, q);
+    for (size_t i = 0; i < n; ++i) {
+      if (ids[i] >= documents()) throw std::out_of_range("no such document");
+      sums[i] += list.lookup(ids[i]);
+    }
+  }
+  for (size_t i = 0; i < n; ++i) out[i] = static_cast<float>(sums[i]) / kFixedPoint;
+}
+
 std::vector<TermScore> InvertedIndex::explain(std::string_view query, uint32_t document) const {
   std::vector<TermScore> out;
   for (const QueryTerm& q : parse(query))

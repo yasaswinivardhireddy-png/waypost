@@ -7,7 +7,7 @@ from hypothesis import strategies as st
 
 from waypost import metrics
 from waypost.community import Community, prepare, user_names
-from waypost.people import Options, People
+from waypost.people import FEATURES, People
 from waypost.text import clean_html, title_key
 
 
@@ -83,25 +83,48 @@ def test_dump_is_read(community, tmp_path):
 
 def test_people_are_found_directly_and_through_tags(community):
     people = People(community)
-    accounts, scores = people.rank(np.array([0]), np.array([1.0]), k=5)
+    found, visits = people.walk(np.array([0]), np.array([1.0]), k=5)
     # 20 answered the similar question. 21 answered another question about heat. 22 has nothing to do with it.
-    assert accounts.tolist() == [20, 21]
-    assert scores[0] > scores[1] > 0
-    assert people.evidence(20, np.array([0, 1])) == [0]
-    assert people.by_votes(np.array([0]), np.array([2.0])).argmax() == 0
+    assert people.users[found].tolist() == [20, 21]
+    assert visits[0] > visits[1] > 0
+    assert people.evidence(20, np.array([0, 1])) == [0] and people.evidence(22, np.array([0, 1])) == []
+    assert people.users[people.by_votes(np.array([0]), np.array([2.0])).argmax()] == 20
     assert people.users[people.by_tags(["wifi"]).argmax()] == 22
 
 
 def test_people_graph_does_not_look_into_the_future(community):
     people = People(community, until=int(community.question_days[1]))
     assert people.users.tolist() == [20] and people.questions == 1
-    assert people.rank(np.array([1, 2]), np.array([1.0, 1.0]))[0].tolist() == []
+    found, _ = people.walk(np.array([0, 1, 2]), np.array([1.0, 1.0, 1.0]), k=5)
+    assert people.users[found].tolist() == [20]
+    assert People(community, until=0).candidates(np.array([0]), np.array([1.0]))[0].tolist() == []
 
 
-def test_balance_moves_busy_people_down(community):
-    def lead(balance):  # Of 20, whose answer has more votes, over 21.
-        accounts, scores = People(community, options=Options(balance=balance)).rank(np.array([0, 1]), np.array([1.0, 1.0]), 2)
-        found = dict(zip(accounts.tolist(), scores.tolist(), strict=True))
-        return found[20] / found[21]
+class ByColumn:
+    """Stands in for the trained model: the chance follows one feature."""
 
-    assert lead(1.0) < lead(0.5) < lead(0.0)
+    def __init__(self, name):
+        self.column = FEATURES.index(name)
+
+    def predict_proba(self, features):
+        x = features[:, self.column]
+        return np.stack([-x, x], axis=1)
+
+
+def test_features_describe_the_candidates(community):
+    people = People(community)
+    found, features = people.candidates(np.array([0]), np.array([1.0]), ["heat"])
+    row = {int(people.users[p]): dict(zip(FEATURES, f, strict=True)) for p, f in zip(found, features, strict=True)}
+    assert set(row) == {20, 21, 22} and features.shape == (3, len(FEATURES))
+    assert row[20]["similar questions answered"] == 1 and row[21]["similar questions answered"] == 0
+    assert row[21]["knows the tags"] > 0 == row[22]["knows the tags"]
+    assert row[22]["days since last answer"] < row[21]["days since last answer"] < row[20]["days since last answer"]
+
+
+def test_ranking_keeps_places_for_newcomers(community):
+    people = People(community)
+    seeds, weights = np.array([0]), np.array([1.0])
+    assert [u for u, _ in people.rank(ByColumn("walk"), seeds, weights)] == [20, 21, 22]
+    people.recent[2] = np.array([90, 90, 1])  # 20 and 21 answer all the time, 22 hardly ever.
+    assert [u for u, _ in people.rank(ByColumn("walk"), seeds, weights, k=2)] == [20, 21]
+    assert [u for u, _ in people.rank(ByColumn("walk"), seeds, weights, k=2, newcomers=1)] == [20, 22]

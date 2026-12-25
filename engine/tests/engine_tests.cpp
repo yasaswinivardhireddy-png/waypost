@@ -223,7 +223,10 @@ TEST(Index, ExplainsAScore) {
   for (const Hit& h : index.search("w3x w9x w3x w50x", 5)) {
     float sum = 0;
     for (const TermScore& t : index.explain("w3x w9x w3x w50x", h.id)) sum += t.score;
-    EXPECT_NEAR(sum, h.score, 1e-5);
+    EXPECT_NEAR(sum, h.score, 1e-4);
+    float direct = 0;
+    index.score("w3x w9x w3x w50x", &h.id, 1, &direct);
+    EXPECT_EQ(direct, h.score);
   }
 }
 

@@ -60,6 +60,7 @@ def _load() -> c.CDLL:
         "wp_index_free": (None, [ptr]),
         "wp_index_stats": (None, [ptr, ptr]),
         "wp_index_search": (c.c_int, [ptr, text, ptr, size, size, u32, u32, c.c_int, uint, ptr, ptr, ptr, ptr]),
+        "wp_index_score": (c.c_int, [ptr, text, size, ptr, size, ptr]),
         "wp_index_explain": (c.c_int64, [ptr, text, size, u32, ptr, size]),
         "wp_vectors_build": (ptr, [ptr, size, size, uint, uint, uint]),
         "wp_vectors_load": (ptr, [text]),
@@ -198,6 +199,13 @@ class TextIndex(_Handle):
         )
         return r
 
+    def score(self, query: str, ids: Ids) -> Floats:
+        """BM25 scores of the given documents."""
+        data, i = query.encode("utf-8", "replace"), np.ascontiguousarray(ids, np.uint32)
+        out = np.zeros(len(i), np.float32)
+        _check(_lib.wp_index_score(self._handle, data, len(data), i.ctypes.data, len(i), out.ctypes.data))
+        return out
+
     def explain(self, query: str, document: int) -> dict[str, float]:
         """How much each query term adds to the document's score."""
         data = query.encode("utf-8", "replace")
@@ -268,7 +276,7 @@ class Graph(_Handle):
         super().__init__(_lib.wp_graph_new(nodes, len(a), a.ctypes.data, b.ctypes.data, w.ctypes.data))
 
     def personalized(
-        self, seeds: Ids, weights: Floats, k: int, low: int = 0, high: int = U32_MAX, restart: float = 0.15, tolerance: float = 1e-7
+        self, seeds: Ids, weights: Floats, k: int, low: int = 0, high: int = U32_MAX, restart: float = 0.15, tolerance: float = 1e-6
     ) -> tuple[Ids, Floats]:
         """The k nodes in [low, high) that a random walk restarting at the seeds visits most."""
         s, w = np.ascontiguousarray(seeds, np.uint32), np.ascontiguousarray(weights, np.float32)

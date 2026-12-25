@@ -113,6 +113,10 @@ int wp_index_search(const void* index, const char* bytes, const uint64_t* offset
   });
 }
 
+int wp_index_score(const void* index, const char* query, size_t length, const uint32_t* ids, size_t n, float* scores) {
+  return guarded(-1, [&] { return static_cast<const InvertedIndex*>(index)->score({query, length}, ids, n, scores), 0; });
+}
+
 int64_t wp_index_explain(const void* index, const char* query, size_t length, uint32_t document, char* out, size_t capacity) {
   return guarded(int64_t{-1}, [&] {
     std::string text;
