@@ -32,7 +32,7 @@ published with Lucene, and it does, on all 12 forums. A bug in tokenizing, scori
 **Storage.** Postings are cut into blocks of 128. Document ids are stored as gaps, and gaps and frequencies are packed
 with as many bits as the largest value in the block needs. Four interleaved lanes let SSE unpack four values at once.
 
-**Pruning.** Question titles are long queries, eight to ten terms with several common ones.
+**Pruning.** Question titles are fairly long queries: six terms on average, some of them very common.
 
 * The first version was block-max WAND. It scored only a tenth of the documents and was still slower than scoring
   everything, because it spent its time moving and sorting cursors.
@@ -102,8 +102,8 @@ reranker sees later (`waypost mine`).
 
 ## People search
 
-The strongest simple rule is "ask whoever answers most": ten members give more than half of all answers in some
-communities. A useful system has to beat that.
+A strong simple rule is "ask whoever answers most": in the five communities tested, ten members give 28% to 43% of all
+answers. A useful system has to beat that.
 
 * **Candidates** come from a random walk over questions, tags and people that keeps returning to the similar questions
   (personalized PageRank), from recent activity, and from activity on the question's tags.

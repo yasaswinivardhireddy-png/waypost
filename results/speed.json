@@ -1,0 +1,47 @@
+{
+  "documents": 457199,
+  "questions": 2000,
+  "threads": 4,
+  "text_index": {
+    "documents": 457199,
+    "terms": 1098039,
+    "postings": 28280785,
+    "bytes": 122795953,
+    "build_seconds": 6.8
+  },
+  "vector_index": {
+    "vectors": 457199,
+    "dimensions": 384,
+    "bytes": 242096539,
+    "build_seconds": 38.9
+  },
+  "graph_recall@10": 0.9655,
+  "bm25": {
+    "p50_ms": 0.522,
+    "p99_ms": 2.424
+  },
+  "bm25_exhaustive": {
+    "p50_ms": 1.888,
+    "p99_ms": 2.625
+  },
+  "graph": {
+    "p50_ms": 0.215,
+    "p99_ms": 0.305
+  },
+  "scan": {
+    "p50_ms": 18.752,
+    "p99_ms": 19.892
+  },
+  "embed_question": {
+    "p50_ms": 2.108,
+    "p99_ms": 3.045
+  },
+  "search_without_reranker": {
+    "p50_ms": 4.071,
+    "p99_ms": 7.59
+  },
+  "search": {
+    "p50_ms": 116.95,
+    "p99_ms": 141.011
+  }
+}

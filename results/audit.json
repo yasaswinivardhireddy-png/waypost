@@ -1,6 +1,6 @@
 {
-  "tweets_macro_recall": 0.70856,
-  "stack_overflow_macro_f1": 0.85477,
+  "tweets_macro_recall": 0.70834,
+  "stack_overflow_macro_f1": 0.85556,
   "gender_gap": 0.00932,
   "race_gap": 0.02478,
   "race_shift": -0.0167,

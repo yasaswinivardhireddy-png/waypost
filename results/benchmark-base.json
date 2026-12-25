@@ -1,0 +1,171 @@
+{
+  "forums": 12,
+  "documents": 457199,
+  "questions": 13145,
+  "lucene_ndcg@10": 0.3021166666666667,
+  "graph_recall@10": 0.9734828171384233,
+  "stages": {
+    "words": {
+      "ndcg@10": 0.30308009455435597,
+      "mrr@10": 0.29874359369543646,
+      "recall@100": 0.5812754549926926
+    },
+    "meaning": {
+      "ndcg@10": 0.2451475575122302,
+      "mrr@10": 0.23852067032406377,
+      "recall@100": 0.5221897212980408
+    },
+    "blend": {
+      "ndcg@10": 0.3341124018867203,
+      "mrr@10": 0.3280692253002498,
+      "recall@100": 0.6311785632906749
+    },
+    "reranked": {
+      "ndcg@10": 0.3635112473664592,
+      "mrr@10": 0.36087243992205004,
+      "recall@100": 0.6311785632906749
+    }
+  },
+  "meaning_over_words": {
+    "gain": -0.06099679269684291,
+    "ci95": [
+      -0.06657762253708635,
+      -0.05514649684290605
+    ],
+    "p": 9.999000099990002e-05
+  },
+  "blend_over_meaning": {
+    "gain": 0.09077199391403576,
+    "ci95": [
+      0.08666925728413846,
+      0.09489448904526436
+    ],
+    "p": 9.999000099990002e-05
+  },
+  "reranked_over_blend": {
+    "gain": 0.0300291304678585,
+    "ci95": [
+      0.02707509849752758,
+      0.03294716194370483
+    ],
+    "p": 9.999000099990002e-05
+  },
+  "reranked_over_words": {
+    "gain": 0.05980433168505136,
+    "ci95": [
+      0.05550630994674781,
+      0.06418398499429442
+    ],
+    "p": 9.999000099990002e-05
+  },
+  "by_forum": {
+    "android": {
+      "documents": 22998,
+      "questions": 699,
+      "lucene": 0.3801,
+      "words": 0.3816,
+      "meaning": 0.3014,
+      "blend": 0.4069,
+      "reranked": 0.446
+    },
+    "english": {
+      "documents": 40221,
+      "questions": 1570,
+      "lucene": 0.3453,
+      "words": 0.3462,
+      "meaning": 0.3087,
+      "blend": 0.3931,
+      "reranked": 0.4195
+    },
+    "gaming": {
+      "documents": 45301,
+      "questions": 1595,
+      "lucene": 0.4822,
+      "words": 0.4821,
+      "meaning": 0.3772,
+      "blend": 0.4919,
+      "reranked": 0.5422
+    },
+    "gis": {
+      "documents": 37637,
+      "questions": 885,
+      "lucene": 0.2901,
+      "words": 0.292,
+      "meaning": 0.2269,
+      "blend": 0.3221,
+      "reranked": 0.3444
+    },
+    "mathematica": {
+      "documents": 16705,
+      "questions": 804,
+      "lucene": 0.2015,
+      "words": 0.203,
+      "meaning": 0.1518,
+      "blend": 0.2243,
+      "reranked": 0.2521
+    },
+    "physics": {
+      "documents": 38316,
+      "questions": 1039,
+      "lucene": 0.3214,
+      "words": 0.3219,
+      "meaning": 0.2914,
+      "blend": 0.3709,
+      "reranked": 0.3967
+    },
+    "programmers": {
+      "documents": 32176,
+      "questions": 876,
+      "lucene": 0.2802,
+      "words": 0.2798,
+      "meaning": 0.2447,
+      "blend": 0.3263,
+      "reranked": 0.3479
+    },
+    "stats": {
+      "documents": 42269,
+      "questions": 652,
+      "lucene": 0.2711,
+      "words": 0.2731,
+      "meaning": 0.2201,
+      "blend": 0.3045,
+      "reranked": 0.3312
+    },
+    "tex": {
+      "documents": 68184,
+      "questions": 2906,
+      "lucene": 0.2244,
+      "words": 0.2253,
+      "meaning": 0.153,
+      "blend": 0.2465,
+      "reranked": 0.2726
+    },
+    "unix": {
+      "documents": 47382,
+      "questions": 1072,
+      "lucene": 0.2749,
+      "words": 0.2771,
+      "meaning": 0.2275,
+      "blend": 0.3118,
+      "reranked": 0.3472
+    },
+    "webmasters": {
+      "documents": 17405,
+      "questions": 506,
+      "lucene": 0.3059,
+      "words": 0.306,
+      "meaning": 0.2419,
+      "blend": 0.3277,
+      "reranked": 0.3524
+    },
+    "wordpress": {
+      "documents": 48605,
+      "questions": 541,
+      "lucene": 0.2483,
+      "words": 0.2489,
+      "meaning": 0.1973,
+      "blend": 0.2834,
+      "reranked": 0.3099
+    }
+  }
+}

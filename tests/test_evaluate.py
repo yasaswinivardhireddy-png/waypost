@@ -1,6 +1,7 @@
 """The learned ranker of people search, its replay of the past, and the summary of the benchmark."""
 
 import json
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -101,3 +102,15 @@ def test_summary_averages_over_forums(tmp_path):
     assert summary["stages"]["words"]["ndcg@10"] == pytest.approx(1 / np.log2(3))
     assert summary["meaning_over_words"]["ci95"][0] > 0.3 and summary["meaning_over_words"]["p"] < 0.01
     assert "| android | 10 | 0.400 | 0.631 | 1.000 | 1.000 | 1.000 |" in table(summary) and "**0.750**" in table(summary)
+
+
+def test_readme_quotes_the_measured_results():
+    root = Path(__file__).parent.parent
+    readme = (root / "README.md").read_text(encoding="utf-8")
+    read = lambda name: json.loads((root / "results" / f"{name}.json").read_text(encoding="utf-8"))
+    trained, base, speed, people = (read(n) for n in ("benchmark-trained", "benchmark-base", "speed", "people-evaluation"))
+    assert table(trained) in readme
+    assert f"whole pipeline | {base['stages']['reranked']['ndcg@10']:.3f} |" in readme
+    assert f"| **Whole search** | **{speed['search']['p50_ms']:.0f} ms** | **{speed['search']['p99_ms']:.0f} ms** |" in readme
+    ours = [people[c]["walk and ranker"]["hit@10"] for c in ("android", "webmasters", "stats", "travel", "dba")]
+    assert "| Walk and ranker | " + " | ".join(f"{x:.1%}" for x in ours) in readme

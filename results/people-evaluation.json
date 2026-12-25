@@ -25,45 +25,45 @@
       "places_for_busiest_1%": 0.8837772397094431
     },
     "answered similar questions": {
-      "hit@10": 0.2784503631961259,
-      "mrr@10": 0.15357335024405241,
-      "ndcg@10": 0.17754670749783694,
-      "people_shown": 1807,
-      "places_for_busiest_1%": 0.4046004842615012
+      "hit@10": 0.27602905569007263,
+      "mrr@10": 0.15486087090203313,
+      "ndcg@10": 0.1781507681324642,
+      "people_shown": 1789,
+      "places_for_busiest_1%": 0.4072639225181598
     },
     "random walk": {
-      "hit@10": 0.4188861985472155,
-      "mrr@10": 0.20194569353164998,
-      "ndcg@10": 0.24643403682749307,
-      "people_shown": 1199,
-      "places_for_busiest_1%": 0.6283292978208233
+      "hit@10": 0.41646489104116224,
+      "mrr@10": 0.20490218686344597,
+      "ndcg@10": 0.24769929155797835,
+      "people_shown": 1205,
+      "places_for_busiest_1%": 0.6317191283292978
     },
     "walk and ranker": {
       "hit@10": 0.7723970944309927,
-      "mrr@10": 0.4469599139090664,
-      "ndcg@10": 0.5140879684497613,
-      "people_shown": 76,
+      "mrr@10": 0.4475863791844421,
+      "ndcg@10": 0.5148938064668985,
+      "people_shown": 78,
       "places_for_busiest_1%": 1.0
     },
     "walk and ranker, 1 place for newcomers": {
       "hit@10": 0.7675544794188862,
-      "mrr@10": 0.4464756524078558,
-      "ndcg@10": 0.5126881387823623,
-      "people_shown": 267,
+      "mrr@10": 0.44710211768323144,
+      "ndcg@10": 0.5130648259840418,
+      "people_shown": 273,
       "places_for_busiest_1%": 0.9
     },
     "walk and ranker, 2 places for newcomers": {
-      "hit@10": 0.7627118644067796,
-      "mrr@10": 0.44591068065644335,
-      "ndcg@10": 0.5109306310336749,
-      "people_shown": 407,
+      "hit@10": 0.7578692493946732,
+      "mrr@10": 0.4460259810138745,
+      "ndcg@10": 0.5098785172136067,
+      "people_shown": 405,
       "places_for_busiest_1%": 0.8
     },
     "walk and ranker, 3 places for newcomers": {
-      "hit@10": 0.7433414043583535,
-      "mrr@10": 0.4435768092547754,
-      "ndcg@10": 0.5040748201065014,
-      "people_shown": 528,
+      "hit@10": 0.738498789346247,
+      "mrr@10": 0.44366520619547256,
+      "ndcg@10": 0.5029937349320841,
+      "people_shown": 533,
       "places_for_busiest_1%": 0.7
     },
     "gain in hit@10 over most active": {
@@ -76,288 +76,18 @@
       "questions": 413
     },
     "weights": {
-      "days since last answer": -0.609,
-      "answers in a year": 0.388,
-      "walk": 0.234,
-      "answers in 30 days": 0.16,
-      "knows the tags": 0.151,
-      "knows the topic": 0.146,
-      "answers in 90 days": 0.133,
-      "votes per answer": -0.104,
-      "votes": 0.047,
-      "answers in total": -0.034,
-      "similar questions answered": 0.02,
-      "share of answers on the tags": -0.006
-    }
-  },
-  "webmasters": {
-    "questions": 391,
-    "members": 10414,
-    "most active in the last year": {
-      "hit@10": 0.6649616368286445,
-      "mrr@10": 0.316332764990054,
-      "ndcg@10": 0.377278901083591,
-      "people_shown": 15,
-      "places_for_busiest_1%": 1.0
-    },
-    "most active in the last 90 days": {
-      "hit@10": 0.618925831202046,
-      "mrr@10": 0.3101987171680266,
-      "ndcg@10": 0.36270953714692084,
-      "people_shown": 29,
-      "places_for_busiest_1%": 1.0
-    },
-    "most active on the question's tags": {
-      "hit@10": 0.6163682864450127,
-      "mrr@10": 0.2234705476393456,
-      "ndcg@10": 0.30173762507936847,
-      "people_shown": 218,
-      "places_for_busiest_1%": 0.8994884910485933
-    },
-    "answered similar questions": {
-      "hit@10": 0.319693094629156,
-      "mrr@10": 0.19312203142126416,
-      "ndcg@10": 0.20870614338526514,
-      "people_shown": 911,
-      "places_for_busiest_1%": 0.5163682864450128
-    },
-    "random walk": {
-      "hit@10": 0.46547314578005117,
-      "mrr@10": 0.21197986440953195,
-      "ndcg@10": 0.25506989398233965,
-      "people_shown": 482,
-      "places_for_busiest_1%": 0.7429667519181585
-    },
-    "walk and ranker": {
-      "hit@10": 0.6854219948849105,
-      "mrr@10": 0.3650022327771688,
-      "ndcg@10": 0.42287339138734564,
-      "people_shown": 199,
-      "places_for_busiest_1%": 0.9987212276214834
-    },
-    "walk and ranker, 1 place for newcomers": {
-      "hit@10": 0.6572890025575447,
-      "mrr@10": 0.36218893354443227,
-      "ndcg@10": 0.4142878354377784,
-      "people_shown": 448,
-      "places_for_busiest_1%": 0.8989769820971867
-    },
-    "walk and ranker, 2 places for newcomers": {
-      "hit@10": 0.6368286445012787,
-      "mrr@10": 0.35985872609913533,
-      "ndcg@10": 0.4074399300958775,
-      "people_shown": 626,
-      "places_for_busiest_1%": 0.7994884910485933
-    },
-    "walk and ranker, 3 places for newcomers": {
-      "hit@10": 0.6061381074168798,
-      "mrr@10": 0.35607924329151946,
-      "ndcg@10": 0.39734728590274165,
-      "people_shown": 775,
-      "places_for_busiest_1%": 0.7
-    },
-    "gain in hit@10 over most active": {
-      "gain": 0.020460358056265986,
-      "ci95": [
-        -0.020460358056265986,
-        0.061381074168797956
-      ],
-      "p": 0.40135986401359863,
-      "questions": 391
-    },
-    "weights": {
-      "days since last answer": -0.979,
-      "answers in total": -0.848,
-      "walk": 0.81,
-      "knows the topic": 0.414,
-      "votes per answer": -0.367,
-      "answers in a year": 0.282,
-      "answers in 90 days": 0.225,
-      "share of answers on the tags": 0.183,
-      "votes": 0.092,
-      "knows the tags": 0.085,
-      "similar questions answered": 0.082,
-      "answers in 30 days": 0.006
-    }
-  },
-  "stats": {
-    "questions": 1800,
-    "members": 28082,
-    "most active in the last year": {
-      "hit@10": 0.3377777777777778,
-      "mrr@10": 0.1350784832451499,
-      "ndcg@10": 0.16132471460806153,
-      "people_shown": 17,
-      "places_for_busiest_1%": 1.0
-    },
-    "most active in the last 90 days": {
-      "hit@10": 0.38666666666666666,
-      "mrr@10": 0.1608906525573192,
-      "ndcg@10": 0.187919278171147,
-      "people_shown": 24,
-      "places_for_busiest_1%": 1.0
-    },
-    "most active on the question's tags": {
-      "hit@10": 0.495,
-      "mrr@10": 0.23687786596119928,
-      "ndcg@10": 0.2700226019665845,
-      "people_shown": 281,
-      "places_for_busiest_1%": 0.9261111111111111
-    },
-    "answered similar questions": {
-      "hit@10": 0.3561111111111111,
-      "mrr@10": 0.20329144620811285,
-      "ndcg@10": 0.21660861757134145,
-      "people_shown": 3000,
-      "places_for_busiest_1%": 0.6278333333333334
-    },
-    "random walk": {
-      "hit@10": 0.4261111111111111,
-      "mrr@10": 0.23651763668430337,
-      "ndcg@10": 0.2548215083208087,
-      "people_shown": 2055,
-      "places_for_busiest_1%": 0.7414444444444445
-    },
-    "walk and ranker": {
-      "hit@10": 0.57,
-      "mrr@10": 0.3014021164021164,
-      "ndcg@10": 0.3320394907410454,
-      "people_shown": 422,
-      "places_for_busiest_1%": 0.9805
-    },
-    "walk and ranker, 1 place for newcomers": {
-      "hit@10": 0.5516666666666666,
-      "mrr@10": 0.29956878306878304,
-      "ndcg@10": 0.32634012947448854,
-      "people_shown": 1369,
-      "places_for_busiest_1%": 0.8833333333333333
-    },
-    "walk and ranker, 2 places for newcomers": {
-      "hit@10": 0.5272222222222223,
-      "mrr@10": 0.2968589065255732,
-      "ndcg@10": 0.3190510054309309,
-      "people_shown": 2115,
-      "places_for_busiest_1%": 0.7862222222222223
-    },
-    "walk and ranker, 3 places for newcomers": {
-      "hit@10": 0.5072222222222222,
-      "mrr@10": 0.2944082892416226,
-      "ndcg@10": 0.31273711219670175,
-      "people_shown": 2804,
-      "places_for_busiest_1%": 0.6887222222222222
-    },
-    "gain in hit@10 over most active": {
-      "gain": 0.23222222222222222,
-      "ci95": [
-        0.21,
-        0.2538888888888889
-      ],
-      "p": 9.999000099990002e-05,
-      "questions": 1800
-    },
-    "weights": {
-      "answers in total": -1.084,
-      "days since last answer": -0.685,
-      "knows the topic": 0.611,
-      "knows the tags": 0.438,
-      "answers in 30 days": 0.365,
-      "walk": 0.356,
-      "answers in 90 days": 0.308,
-      "similar questions answered": 0.192,
-      "share of answers on the tags": 0.139,
-      "votes per answer": 0.111,
-      "votes": 0.068,
-      "answers in a year": -0.014
-    }
-  },
-  "travel": {
-    "questions": 1633,
-    "members": 11163,
-    "most active in the last year": {
-      "hit@10": 0.5915492957746479,
-      "mrr@10": 0.24440240476676484,
-      "ndcg@10": 0.28125310273864584,
-      "people_shown": 16,
-      "places_for_busiest_1%": 1.0
-    },
-    "most active in the last 90 days": {
-      "hit@10": 0.605021432945499,
-      "mrr@10": 0.27136174535133506,
-      "ndcg@10": 0.3049314846605447,
-      "people_shown": 21,
-      "places_for_busiest_1%": 1.0
-    },
-    "most active on the question's tags": {
-      "hit@10": 0.6515615431720759,
-      "mrr@10": 0.3272448701873074,
-      "ndcg@10": 0.356315833622192,
-      "people_shown": 327,
-      "places_for_busiest_1%": 0.940783833435395
-    },
-    "answered similar questions": {
-      "hit@10": 0.4941824862216779,
-      "mrr@10": 0.2549742901855578,
-      "ndcg@10": 0.26592205565275306,
-      "people_shown": 1537,
-      "places_for_busiest_1%": 0.6647887323943662
-    },
-    "random walk": {
-      "hit@10": 0.6093080220453154,
-      "mrr@10": 0.32234931327092986,
-      "ndcg@10": 0.33824311654647304,
-      "people_shown": 520,
-      "places_for_busiest_1%": 0.8733619105939988
-    },
-    "walk and ranker": {
-      "hit@10": 0.7036129822412738,
-      "mrr@10": 0.37438714412076324,
-      "ndcg@10": 0.4005154100299115,
-      "people_shown": 148,
-      "places_for_busiest_1%": 0.9943661971830986
-    },
-    "walk and ranker, 1 place for newcomers": {
-      "hit@10": 0.6876913655848133,
-      "mrr@10": 0.37279498245511716,
-      "ndcg@10": 0.3961301685922317,
-      "people_shown": 713,
-      "places_for_busiest_1%": 0.8954684629516227
-    },
-    "walk and ranker, 2 places for newcomers": {
-      "hit@10": 0.6674831598285365,
-      "mrr@10": 0.37053601804061076,
-      "ndcg@10": 0.38996120304408444,
-      "people_shown": 1048,
-      "places_for_busiest_1%": 0.7968156766687079
-    },
-    "walk and ranker, 3 places for newcomers": {
-      "hit@10": 0.6436007348438457,
-      "mrr@10": 0.36755581799978615,
-      "ndcg@10": 0.3821501553293822,
-      "people_shown": 1377,
-      "places_for_busiest_1%": 0.6977342314758114
-    },
-    "gain in hit@10 over most active": {
-      "gain": 0.11206368646662584,
-      "ci95": [
-        0.09246785058175137,
-        0.1316595223515003
-      ],
-      "p": 9.999000099990002e-05,
-      "questions": 1633
-    },
-    "weights": {
-      "answers in total": -0.76,
-      "knows the topic": 0.435,
-      "answers in a year": 0.414,
-      "days since last answer": -0.412,
-      "answers in 90 days": 0.378,
-      "walk": 0.312,
-      "knows the tags": 0.237,
-      "similar questions answered": 0.151,
-      "share of answers on the tags": 0.118,
-      "votes": 0.077,
-      "votes per answer": 0.072,
-      "answers in 30 days": 0.061
+      "days since last answer": -0.615,
+      "answers in a year": 0.391,
+      "walk": 0.239,
+      "answers in 30 days": 0.159,
+      "knows the tags": 0.153,
+      "knows the topic": 0.132,
+      "answers in 90 days": 0.131,
+      "votes per answer": -0.102,
+      "votes": 0.051,
+      "answers in total": -0.03,
+      "similar questions answered": 0.019,
+      "share of answers on the tags": -0.004
     }
   },
   "dba": {
@@ -385,69 +115,339 @@
       "places_for_busiest_1%": 0.9541666666666667
     },
     "answered similar questions": {
-      "hit@10": 0.49833333333333335,
-      "mrr@10": 0.30606878306878305,
-      "ndcg@10": 0.3261295771669841,
-      "people_shown": 2665,
-      "places_for_busiest_1%": 0.6761666666666667
+      "hit@10": 0.5088888888888888,
+      "mrr@10": 0.3046474867724867,
+      "ndcg@10": 0.32789804675041917,
+      "people_shown": 2703,
+      "places_for_busiest_1%": 0.6742777777777778
     },
     "random walk": {
-      "hit@10": 0.5972222222222222,
-      "mrr@10": 0.36824184303350965,
-      "ndcg@10": 0.39414101042132077,
-      "people_shown": 1395,
-      "places_for_busiest_1%": 0.8461666666666666
+      "hit@10": 0.6016666666666667,
+      "mrr@10": 0.3704649470899471,
+      "ndcg@10": 0.3971480253026924,
+      "people_shown": 1422,
+      "places_for_busiest_1%": 0.8452777777777778
     },
     "walk and ranker": {
-      "hit@10": 0.75,
-      "mrr@10": 0.46662544091710756,
-      "ndcg@10": 0.50711540296605,
-      "people_shown": 397,
-      "places_for_busiest_1%": 0.9770555555555556
+      "hit@10": 0.7505555555555555,
+      "mrr@10": 0.4676615961199294,
+      "ndcg@10": 0.5076469480116537,
+      "people_shown": 409,
+      "places_for_busiest_1%": 0.9769444444444444
     },
     "walk and ranker, 1 place for newcomers": {
-      "hit@10": 0.7344444444444445,
-      "mrr@10": 0.465069885361552,
-      "ndcg@10": 0.5024958896949034,
-      "people_shown": 1235,
-      "places_for_busiest_1%": 0.8814444444444445
+      "hit@10": 0.7377777777777778,
+      "mrr@10": 0.4663838183421517,
+      "ndcg@10": 0.5037560128656207,
+      "people_shown": 1253,
+      "places_for_busiest_1%": 0.8817222222222222
     },
     "walk and ranker, 2 places for newcomers": {
-      "hit@10": 0.7166666666666667,
-      "mrr@10": 0.46307605820105824,
-      "ndcg@10": 0.4964828261022947,
-      "people_shown": 1887,
-      "places_for_busiest_1%": 0.786
+      "hit@10": 0.7172222222222222,
+      "mrr@10": 0.46407517636684303,
+      "ndcg@10": 0.49696072857369133,
+      "people_shown": 1929,
+      "places_for_busiest_1%": 0.7856111111111111
     },
     "walk and ranker, 3 places for newcomers": {
-      "hit@10": 0.7011111111111111,
-      "mrr@10": 0.46114395943562614,
-      "ndcg@10": 0.49110562276956166,
-      "people_shown": 2438,
-      "places_for_busiest_1%": 0.6895
+      "hit@10": 0.7016666666666667,
+      "mrr@10": 0.4621554232804233,
+      "ndcg@10": 0.4917454299413948,
+      "people_shown": 2530,
+      "places_for_busiest_1%": 0.6888333333333333
     },
     "gain in hit@10 over most active": {
-      "gain": 0.23333333333333334,
+      "gain": 0.2338888888888889,
       "ci95": [
-        0.21388888888888888,
-        0.25333333333333335
+        0.21444444444444444,
+        0.2538888888888889
       ],
-      "p": 9.999000099990002e-05,
+      "p": 0.00009999000099990002,
       "questions": 1800
     },
     "weights": {
-      "knows the tags": 0.847,
-      "answers in total": -0.811,
-      "days since last answer": -0.708,
-      "answers in 90 days": 0.443,
-      "share of answers on the tags": 0.342,
-      "walk": 0.309,
-      "answers in a year": 0.226,
-      "similar questions answered": 0.156,
-      "knows the topic": 0.121,
-      "votes per answer": -0.099,
-      "votes": 0.09,
-      "answers in 30 days": 0.083
+      "knows the tags": 0.846,
+      "answers in total": -0.824,
+      "days since last answer": -0.717,
+      "answers in 90 days": 0.451,
+      "walk": 0.357,
+      "share of answers on the tags": 0.341,
+      "answers in a year": 0.225,
+      "similar questions answered": 0.16,
+      "knows the topic": 0.107,
+      "votes per answer": -0.1,
+      "votes": 0.08,
+      "answers in 30 days": 0.077
+    }
+  },
+  "stats": {
+    "questions": 1800,
+    "members": 28082,
+    "most active in the last year": {
+      "hit@10": 0.3377777777777778,
+      "mrr@10": 0.1350784832451499,
+      "ndcg@10": 0.16132471460806153,
+      "people_shown": 17,
+      "places_for_busiest_1%": 1.0
+    },
+    "most active in the last 90 days": {
+      "hit@10": 0.38666666666666666,
+      "mrr@10": 0.1608906525573192,
+      "ndcg@10": 0.187919278171147,
+      "people_shown": 24,
+      "places_for_busiest_1%": 1.0
+    },
+    "most active on the question's tags": {
+      "hit@10": 0.495,
+      "mrr@10": 0.23687786596119928,
+      "ndcg@10": 0.2700226019665845,
+      "people_shown": 281,
+      "places_for_busiest_1%": 0.9261111111111111
+    },
+    "answered similar questions": {
+      "hit@10": 0.35555555555555557,
+      "mrr@10": 0.20577733686067018,
+      "ndcg@10": 0.21752956914142968,
+      "people_shown": 3008,
+      "places_for_busiest_1%": 0.6276666666666667
+    },
+    "random walk": {
+      "hit@10": 0.42388888888888887,
+      "mrr@10": 0.23819554673721338,
+      "ndcg@10": 0.2551472950603828,
+      "people_shown": 2057,
+      "places_for_busiest_1%": 0.7414444444444445
+    },
+    "walk and ranker": {
+      "hit@10": 0.5683333333333334,
+      "mrr@10": 0.30143518518518514,
+      "ndcg@10": 0.33204331441443596,
+      "people_shown": 429,
+      "places_for_busiest_1%": 0.9800555555555556
+    },
+    "walk and ranker, 1 place for newcomers": {
+      "hit@10": 0.5488888888888889,
+      "mrr@10": 0.2994907407407407,
+      "ndcg@10": 0.32586395074609187,
+      "people_shown": 1357,
+      "places_for_busiest_1%": 0.8830555555555556
+    },
+    "walk and ranker, 2 places for newcomers": {
+      "hit@10": 0.53,
+      "mrr@10": 0.29739814814814813,
+      "ndcg@10": 0.3201811900274069,
+      "people_shown": 2087,
+      "places_for_busiest_1%": 0.7859444444444444
+    },
+    "walk and ranker, 3 places for newcomers": {
+      "hit@10": 0.505,
+      "mrr@10": 0.2943302469135803,
+      "ndcg@10": 0.3119757018406594,
+      "people_shown": 2787,
+      "places_for_busiest_1%": 0.6886111111111111
+    },
+    "gain in hit@10 over most active": {
+      "gain": 0.23055555555555557,
+      "ci95": [
+        0.20833333333333334,
+        0.25277777777777777
+      ],
+      "p": 0.00009999000099990002,
+      "questions": 1800
+    },
+    "weights": {
+      "answers in total": -1.082,
+      "days since last answer": -0.692,
+      "knows the topic": 0.633,
+      "knows the tags": 0.426,
+      "answers in 30 days": 0.35,
+      "walk": 0.339,
+      "answers in 90 days": 0.31,
+      "similar questions answered": 0.19,
+      "share of answers on the tags": 0.151,
+      "votes per answer": 0.113,
+      "votes": 0.073,
+      "answers in a year": -0.011
+    }
+  },
+  "travel": {
+    "questions": 1633,
+    "members": 11163,
+    "most active in the last year": {
+      "hit@10": 0.5915492957746479,
+      "mrr@10": 0.24440240476676484,
+      "ndcg@10": 0.28125310273864584,
+      "people_shown": 16,
+      "places_for_busiest_1%": 1.0
+    },
+    "most active in the last 90 days": {
+      "hit@10": 0.605021432945499,
+      "mrr@10": 0.27136174535133506,
+      "ndcg@10": 0.3049314846605447,
+      "people_shown": 21,
+      "places_for_busiest_1%": 1.0
+    },
+    "most active on the question's tags": {
+      "hit@10": 0.6515615431720759,
+      "mrr@10": 0.3272448701873074,
+      "ndcg@10": 0.356315833622192,
+      "people_shown": 327,
+      "places_for_busiest_1%": 0.940783833435395
+    },
+    "answered similar questions": {
+      "hit@10": 0.48622167789344767,
+      "mrr@10": 0.25463578572886597,
+      "ndcg@10": 0.26398939050888204,
+      "people_shown": 1555,
+      "places_for_busiest_1%": 0.6624004898958972
+    },
+    "random walk": {
+      "hit@10": 0.6056338028169014,
+      "mrr@10": 0.32041767513292313,
+      "ndcg@10": 0.3362305825153198,
+      "people_shown": 526,
+      "places_for_busiest_1%": 0.8731169626454378
+    },
+    "walk and ranker": {
+      "hit@10": 0.7048377219840783,
+      "mrr@10": 0.3724202704147591,
+      "ndcg@10": 0.39965752416293976,
+      "people_shown": 145,
+      "places_for_busiest_1%": 0.9941824862216779
+    },
+    "walk and ranker, 1 place for newcomers": {
+      "hit@10": 0.6846295162278015,
+      "mrr@10": 0.37039944983913137,
+      "ndcg@10": 0.3937541674930891,
+      "people_shown": 712,
+      "places_for_busiest_1%": 0.895529699938763
+    },
+    "walk and ranker, 2 places for newcomers": {
+      "hit@10": 0.6656460502143294,
+      "mrr@10": 0.3682901758376345,
+      "ndcg@10": 0.3874207084339952,
+      "people_shown": 1054,
+      "places_for_busiest_1%": 0.7966932026944274
+    },
+    "walk and ranker, 3 places for newcomers": {
+      "hit@10": 0.640538885486834,
+      "mrr@10": 0.3651517802466976,
+      "ndcg@10": 0.3797732461383525,
+      "people_shown": 1382,
+      "places_for_busiest_1%": 0.6977954684629516
+    },
+    "gain in hit@10 over most active": {
+      "gain": 0.1132884262094305,
+      "ci95": [
+        0.09430496019595835,
+        0.13227189222290264
+      ],
+      "p": 0.00009999000099990002,
+      "questions": 1633
+    },
+    "weights": {
+      "answers in total": -0.761,
+      "knows the topic": 0.441,
+      "answers in a year": 0.432,
+      "days since last answer": -0.416,
+      "answers in 90 days": 0.384,
+      "walk": 0.297,
+      "knows the tags": 0.232,
+      "similar questions answered": 0.151,
+      "share of answers on the tags": 0.129,
+      "votes per answer": 0.076,
+      "votes": 0.075,
+      "answers in 30 days": 0.05
+    }
+  },
+  "webmasters": {
+    "questions": 391,
+    "members": 10414,
+    "most active in the last year": {
+      "hit@10": 0.6649616368286445,
+      "mrr@10": 0.316332764990054,
+      "ndcg@10": 0.377278901083591,
+      "people_shown": 15,
+      "places_for_busiest_1%": 1.0
+    },
+    "most active in the last 90 days": {
+      "hit@10": 0.618925831202046,
+      "mrr@10": 0.3101987171680266,
+      "ndcg@10": 0.36270953714692084,
+      "people_shown": 29,
+      "places_for_busiest_1%": 1.0
+    },
+    "most active on the question's tags": {
+      "hit@10": 0.6163682864450127,
+      "mrr@10": 0.2234705476393456,
+      "ndcg@10": 0.30173762507936847,
+      "people_shown": 218,
+      "places_for_busiest_1%": 0.8994884910485933
+    },
+    "answered similar questions": {
+      "hit@10": 0.31202046035805625,
+      "mrr@10": 0.1877958429748711,
+      "ndcg@10": 0.20329748756478114,
+      "people_shown": 914,
+      "places_for_busiest_1%": 0.5117647058823529
+    },
+    "random walk": {
+      "hit@10": 0.4578005115089514,
+      "mrr@10": 0.20927617423781109,
+      "ndcg@10": 0.2509928757944608,
+      "people_shown": 488,
+      "places_for_busiest_1%": 0.7419437340153453
+    },
+    "walk and ranker": {
+      "hit@10": 0.690537084398977,
+      "mrr@10": 0.3683229813664596,
+      "ndcg@10": 0.42513491288285205,
+      "people_shown": 202,
+      "places_for_busiest_1%": 0.9982097186700767
+    },
+    "walk and ranker, 1 place for newcomers": {
+      "hit@10": 0.659846547314578,
+      "mrr@10": 0.36525392765801973,
+      "ndcg@10": 0.4166557183485062,
+      "people_shown": 449,
+      "places_for_busiest_1%": 0.89923273657289
+    },
+    "walk and ranker, 2 places for newcomers": {
+      "hit@10": 0.6317135549872123,
+      "mrr@10": 0.36209962245767874,
+      "ndcg@10": 0.40628676310867845,
+      "people_shown": 634,
+      "places_for_busiest_1%": 0.7994884910485933
+    },
+    "walk and ranker, 3 places for newcomers": {
+      "hit@10": 0.6086956521739131,
+      "mrr@10": 0.3591868631510575,
+      "ndcg@10": 0.39901114145815264,
+      "people_shown": 787,
+      "places_for_busiest_1%": 0.7
+    },
+    "gain in hit@10 over most active": {
+      "gain": 0.02557544757033248,
+      "ci95": [
+        -0.017902813299232736,
+        0.06905370843989769
+      ],
+      "p": 0.2976702329767023,
+      "questions": 391
+    },
+    "weights": {
+      "days since last answer": -0.963,
+      "answers in total": -0.838,
+      "walk": 0.808,
+      "knows the topic": 0.394,
+      "votes per answer": -0.362,
+      "answers in a year": 0.271,
+      "answers in 90 days": 0.228,
+      "share of answers on the tags": 0.182,
+      "votes": 0.097,
+      "knows the tags": 0.092,
+      "similar questions answered": 0.08,
+      "answers in 30 days": 0.014
     }
   }
 }
