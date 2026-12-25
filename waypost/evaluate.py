@@ -90,7 +90,7 @@ def evaluate_forum(name: str, data: Path, models: Models, vectors_to: Path | Non
 
 
 def summarize(files: list[Path]) -> dict[str, Any]:
-    """Averages over forums, as BEIR reports them, and tests of each stage against the one before."""
+    """Averages over forums, as BEIR reports them, and tests of each stage against the one before and of all against BM25."""
     forums = sorted((json.loads(f.read_text(encoding="utf-8")) for f in files), key=lambda r: r["forum"])
     summary: dict[str, Any] = {
         "forums": len(forums),
@@ -101,7 +101,7 @@ def summarize(files: list[Path]) -> dict[str, Any]:
     summary["graph_recall@10"] = float(np.mean([f["graph_recall@10"] for f in forums]))
     summary["stages"] = {s: {m: float(np.mean([f["stages"][s][m] for f in forums])) for m in ("ndcg@10", "mrr@10", "recall@100")} for s in STAGES}
     pooled = {s: np.concatenate([f["stages"][s]["per_query_ndcg"] for f in forums]) for s in STAGES}
-    for before, after in itertools.pairwise(STAGES):
+    for before, after in [*itertools.pairwise(STAGES), (STAGES[0], STAGES[-1])]:
         low, high, p = metrics.paired_bootstrap(pooled[before], pooled[after])
         summary[f"{after}_over_{before}"] = {"gain": float((pooled[after] - pooled[before]).mean()), "ci95": [low, high], "p": p}
     summary["by_forum"] = {

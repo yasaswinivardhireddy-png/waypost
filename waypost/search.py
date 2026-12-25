@@ -16,7 +16,7 @@ class Blend:
     """How the stages are combined. Chosen on two communities that are neither in the training data nor in the benchmark."""
 
     candidates: int = 100  # Taken from each of the two indexes.
-    meaning: float = 0.8  # Share of the vector similarity in the first ranking; the rest is BM25.
+    meaning: float = 0.9  # Share of the vector similarity in the first ranking; the rest is BM25.
     reread: int = 30  # Candidates that the reranker reads.
     reranker: float = 0.8  # Share of the reranker in the final ranking of those candidates.
 

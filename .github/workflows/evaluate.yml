@@ -1,27 +1,28 @@
-# Produces every number in the README. The settings of the search are chosen on two communities outside the benchmark
-# (step "tune"), and only then is the benchmark run.
+# Measures every number in the README. The settings of the search were chosen before, on two communities that are neither
+# in the training data nor in the benchmark (`waypost tune`, results/tuning.json).
 name: Evaluate
 
 on:
   workflow_dispatch:
     inputs:
       training_run:
-        description: Id of the training run whose models are used
+        description: Id of the training run of the retriever and the sentiment models
         required: true
-      step:
+      reranker_run:
+        description: Id of the training run of the reranker
+        required: true
+      part:
         type: choice
-        options: [tune, benchmark]
-        default: benchmark
+        options: [all, people]
+        default: all
 
 permissions:
   contents: read
   actions: read
 
-env:
-  DUMPS: https://archive.org/download/stackexchange
-
 jobs:
   models:
+    name: Models
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -32,52 +33,28 @@ jobs:
           pip install torch --index-url https://download.pytorch.org/whl/cpu
           pip install '.[train,serve]'
       - name: Get the trained models
-        env: { GH_TOKEN: '${{ github.token }}' }
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          for m in retriever reranker sentiment-fair-0; do gh run download ${{ inputs.training_run }} -R ${{ github.repository }} -n $m -D trained/$m; done
-      - name: Export the trained models and the public ones they started from
+          gh run download ${{ inputs.training_run }} -p 'retriever' -p 'sentiment-*' -D trained
+          gh run download ${{ inputs.reranker_run }} -n reranker -D trained/reranker
+      - name: Export them, and the public models that they started from
         run: |
           waypost export retriever --trained trained/retriever --output models/trained
           waypost export reranker --trained trained/reranker --output models/trained
           waypost export sentiment --trained trained/sentiment-fair-0 --output models/trained
           waypost export retriever --output models/base
           waypost export reranker --output models/base
+          jq -s . trained/sentiment-*/result.json > models/sentiment-runs.json
           ls -l models/*
       - uses: actions/upload-artifact@v4
         with: { name: models, path: models }
 
-  tune:
-    if: inputs.step == 'tune'
-    needs: models
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 350
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: { python-version: '3.12' }
-      - run: pip install '.[serve]' && sudo apt-get install -y -q p7zip-full
-      - uses: actions/download-artifact@v4
-        with: { name: models, path: models }
-      - name: Download and index the communities
-        run: |
-          for site in travel dba android webmasters stats; do
-            curl -sSL --retry 5 -o $site.7z "$DUMPS/$site.stackexchange.com.7z"
-            7z x -y -bso0 -odumps/$site.stackexchange.com $site.7z Posts.xml PostLinks.xml Users.xml
-            rm $site.7z
-          done
-          waypost index dumps/* --models models/trained --no-tone
-      - name: Settings of the search
-        run: waypost tune data/index/travel data/index/dba --models models/trained --output results/tuning.json && cat results/tuning.json
-      - name: People search
-        run: waypost people --train data/index/travel data/index/dba --test data/index/android data/index/webmasters data/index/stats --models models/trained --output results
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: tuning, path: results }
-
   forums:
-    if: inputs.step == 'benchmark'
+    if: inputs.part == 'all'
     needs: models
-    name: ${{ matrix.models }} ${{ matrix.forums }}
+    name: Posts, ${{ matrix.models }} models, ${{ matrix.forums }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 350
     strategy:
@@ -99,10 +76,37 @@ jobs:
         if: matrix.models == 'trained'
         with: { name: 'vectors-${{ strategy.job-index }}', path: vectors, retention-days: 3 }
 
+  people:
+    needs: models
+    name: People, ${{ matrix.community }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        community: [android, webmasters, stats, travel, dba]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install '.[serve]' && sudo apt-get install -y -q p7zip-full
+      - uses: actions/download-artifact@v4
+        with: { name: models, path: models }
+      - name: Download and index the community
+        run: |
+          site=${{ matrix.community }}.stackexchange.com
+          curl -fsSL --retry 5 --retry-all-errors -o $site.7z https://archive.org/download/stackexchange/$site.7z
+          7z x -y -bso0 -odumps/$site $site.7z Posts.xml PostLinks.xml Users.xml
+          waypost index dumps/$site --models models/trained --no-tone
+      - run: waypost people data/index/${{ matrix.community }} --models models/trained --output people/${{ matrix.community }}.json
+      - uses: actions/upload-artifact@v4
+        with: { name: 'people-${{ matrix.community }}', path: people }
+
   summary:
-    needs: forums
+    name: Summary, speed and bias audit
+    needs: [forums, people]
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -113,14 +117,21 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { pattern: 'forums-*', path: evaluation, merge-multiple: true }
       - uses: actions/download-artifact@v4
+        with: { pattern: 'people-*', path: people, merge-multiple: true }
+      - uses: actions/download-artifact@v4
         with: { pattern: 'vectors-*', path: vectors, merge-multiple: true }
-      - run: |
+      - name: Summary
+        run: |
           for m in trained base; do echo "## $m models"; waypost summarize evaluation/$m --output results/benchmark-$m.json; done | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: Latency, on four cores
-        run: waypost speed --vectors vectors --models models/trained --output results/speed.json && cat results/speed.json
+          jq -s add people/*.json > results/people-evaluation.json
       - name: Bias audit
-        if: always()
-        run: waypost audit --models models/trained --output results/audit.json; cat results/audit.json
+        run: |
+          waypost audit --baseline --output results/audit-baseline.json || true # It is expected to fail the limits.
+          waypost audit --models models/trained --output results/audit.json
+          jq -s '{baseline: .[0], runs: .[1]}' results/audit-baseline.json models/sentiment-runs.json > results/sentiment-runs.json
+          rm results/audit-baseline.json
+      - name: Speed, on four virtual cores
+        run: waypost speed --vectors vectors --models models/trained --output results/speed.json && cat results/speed.json
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: results, path: results }
