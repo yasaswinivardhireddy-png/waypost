@@ -1,0 +1,126 @@
+# Produces every number in the README. The settings of the search are chosen on two communities outside the benchmark
+# (step "tune"), and only then is the benchmark run.
+name: Evaluate
+
+on:
+  workflow_dispatch:
+    inputs:
+      training_run:
+        description: Id of the training run whose models are used
+        required: true
+      step:
+        type: choice
+        options: [tune, benchmark]
+        default: benchmark
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  DUMPS: https://archive.org/download/stackexchange
+
+jobs:
+  models:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install '.[train,serve]'
+      - name: Get the trained models
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          for m in retriever reranker sentiment-fair-0; do gh run download ${{ inputs.training_run }} -R ${{ github.repository }} -n $m -D trained/$m; done
+      - name: Export the trained models and the public ones they started from
+        run: |
+          waypost export retriever --trained trained/retriever --output models/trained
+          waypost export reranker --trained trained/reranker --output models/trained
+          waypost export sentiment --trained trained/sentiment-fair-0 --output models/trained
+          waypost export retriever --output models/base
+          waypost export reranker --output models/base
+          ls -l models/*
+      - uses: actions/upload-artifact@v4
+        with: { name: models, path: models }
+
+  tune:
+    if: inputs.step == 'tune'
+    needs: models
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install '.[serve]' && sudo apt-get install -y -q p7zip-full
+      - uses: actions/download-artifact@v4
+        with: { name: models, path: models }
+      - name: Download and index the communities
+        run: |
+          for site in travel dba android webmasters stats; do
+            curl -sSL --retry 5 -o $site.7z "$DUMPS/$site.stackexchange.com.7z"
+            7z x -y -bso0 -odumps/$site.stackexchange.com $site.7z Posts.xml PostLinks.xml Users.xml
+            rm $site.7z
+          done
+          waypost index dumps/* --models models/trained --no-tone
+      - name: Settings of the search
+        run: waypost tune data/index/travel data/index/dba --models models/trained --output results/tuning.json && cat results/tuning.json
+      - name: People search
+        run: waypost people --train data/index/travel data/index/dba --test data/index/android data/index/webmasters data/index/stats --models models/trained --output results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: tuning, path: results }
+
+  forums:
+    if: inputs.step == 'benchmark'
+    needs: models
+    name: ${{ matrix.models }} ${{ matrix.forums }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        models: [trained, base]
+        forums: [tex mathematica webmasters, wordpress unix android, gaming stats gis, english physics programmers]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install '.[serve]'
+      - uses: actions/download-artifact@v4
+        with: { name: models, path: models }
+      - run: waypost evaluate ${{ matrix.forums }} --models models/${{ matrix.models }} --output evaluation/${{ matrix.models }} --vectors vectors
+      - uses: actions/upload-artifact@v4
+        with: { name: 'forums-${{ matrix.models }}-${{ strategy.job-index }}', path: evaluation }
+      - uses: actions/upload-artifact@v4
+        if: matrix.models == 'trained'
+        with: { name: 'vectors-${{ strategy.job-index }}', path: vectors, retention-days: 3 }
+
+  summary:
+    needs: forums
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install '.[serve,train]'
+      - uses: actions/download-artifact@v4
+        with: { name: models, path: models }
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'forums-*', path: evaluation, merge-multiple: true }
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'vectors-*', path: vectors, merge-multiple: true }
+      - run: |
+          for m in trained base; do echo "## $m models"; waypost summarize evaluation/$m --output results/benchmark-$m.json; done | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Latency, on four cores
+        run: waypost speed --vectors vectors --models models/trained --output results/speed.json && cat results/speed.json
+      - name: Bias audit
+        if: always()
+        run: waypost audit --models models/trained --output results/audit.json; cat results/audit.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: results, path: results }

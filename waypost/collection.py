@@ -30,8 +30,8 @@ class Collection:
     names: dict[int, str]
 
 
-def build(dump: Path, folder: Path, models: Models, progress: Callable[[str], None] = print) -> None:
-    """Reads the XML dump of a community and writes its index."""
+def build(dump: Path, folder: Path, models: Models, tone: bool = True, progress: Callable[[str], None] = print) -> None:
+    """Reads the XML dump of a community and writes its index. Search and people search work without the tone."""
     start = time.time()
     if not (folder / "arrays.npz").exists():
         prepare(dump, folder)
@@ -44,18 +44,22 @@ def build(dump: Path, folder: Path, models: Models, progress: Callable[[str], No
     start = time.time()
     VectorIndex.build(models.vectors(tokens)).save(folder / "vectors.idx")
     progress(f"{folder.name}: embedded in {time.time() - start:.0f} s")
-    start = time.time()
-    np.save(folder / "tone.npy", models.tone(tokens))
-    progress(f"{folder.name}: tone read in {time.time() - start:.0f} s")
+    if tone:
+        start = time.time()
+        np.save(folder / "tone.npy", models.tone(tokens))
+        progress(f"{folder.name}: tone read in {time.time() - start:.0f} s")
     names = user_names(dump, {int(u) for u in posts.answer_users if u >= 0})
     (folder / "names.json").write_text(json.dumps({u: name for u, (name, _) in names.items()}, ensure_ascii=False), encoding="utf-8")
 
 
+def open_searcher(folder: Path, models: Models) -> Searcher:
+    tokens = np.load(folder / "tokens.npy", mmap_mode="r")
+    return Searcher(TextIndex.load(folder / "text.idx"), VectorIndex.load(folder / "vectors.idx"), tokens, models)
+
+
 def open_collection(folder: Path, models: Models) -> Collection:
     posts = Community.open(folder)
-    searcher = Searcher(
-        TextIndex.load(folder / "text.idx"), VectorIndex.load(folder / "vectors.idx"), np.load(folder / "tokens.npy", mmap_mode="r"), models
-    )
+    searcher = open_searcher(folder, models)
     names = json.loads((folder / "names.json").read_text(encoding="utf-8"))
     return Collection(
         posts, searcher, np.load(folder / "tone.npy"), np.bincount(posts.answer_questions, minlength=len(posts.titles)), People(posts),

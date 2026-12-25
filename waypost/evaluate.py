@@ -14,6 +14,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from . import benchmark, metrics
+from .collection import open_searcher
 from .community import Community
 from .encoders import QUERY_TOKENS, Models, Tokens
 from .engine import THREADS, TextIndex, VectorIndex
@@ -123,11 +124,11 @@ def table(summary: dict[str, Any]) -> str:
 
 
 def tune(folders: list[Path], models: Models, questions: int = 600) -> dict[str, Any]:
-    """Tries settings of the blend on communities outside the benchmark. A question may not find itself."""
+    """Tries settings of the blend on indexed communities outside the benchmark. A question may not find itself."""
     prepared: list[tuple[Searcher, Tokens, list[Ranking], Relevant]] = []
     for folder in folders:
         c = Community.open(folder)
-        s, _ = build([c.document(i) for i in range(len(c.titles))], models)
+        s = open_searcher(folder, models)
         group = groups(c)
         chosen = np.sort(np.random.default_rng(0).permutation(np.unique(c.duplicates()[:, 0]))[:questions]).tolist()
         members: dict[int, list[int]] = {}

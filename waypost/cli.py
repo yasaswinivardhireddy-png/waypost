@@ -123,6 +123,39 @@ def audit(a: argparse.Namespace) -> None:
     print("The model is within all limits.")
 
 
+def people(a: argparse.Namespace) -> None:
+    import numpy as np
+
+    from .collection import open_searcher
+    from .community import Community
+    from .encoders import QUERY_TOKENS, Models
+    from .people_ranker import Month, Ranker, compare, examples, replay
+
+    models = Models(models_folder(a), threads=1)
+
+    def months(folder: Path, oldest: int, newest: int, seed: int) -> tuple[Community, list[Month]]:
+        c, searcher = Community.open(folder), open_searcher(folder, models)
+
+        def similar(question: int, before: int) -> tuple[Any, Any]:
+            tokens = models.tokens([c.titles[question]], QUERY_TOKENS)
+            found = searcher.candidates(c.titles[question], models.vectors(tokens)[0], 0, before)
+            return found.ids[:50], found.scores[:50]
+
+        return c, list(replay(c, similar, oldest, newest, a.per_month, seed))
+
+    # The year before the last one is for training, the last year for testing.
+    training = [examples(months(folder, 24, 12, 0)[1]) for folder in a.train]
+    ranker = Ranker.fit(np.concatenate([x for x, _ in training]), np.concatenate([y for _, y in training]))
+    a.output.mkdir(parents=True, exist_ok=True)
+    ranker.save(a.output / "people.json")
+    result: dict[str, Any] = {"trained_on": [f.name for f in a.train], "questions_per_month": a.per_month}
+    for folder in [*a.test, *a.train]:
+        c, test = months(folder, 12, 0, 1)
+        result[folder.name] = {"questions": sum(len(m.questions) for m in test), "members": len(test[-1].people.users)} | compare(c, test, ranker)
+        print(folder.name, json.dumps(result[folder.name], indent=1), flush=True)
+    write(result, a.output / "people-evaluation.json")
+
+
 def index(a: argparse.Namespace) -> None:
     from .collection import build
     from .encoders import Models
@@ -130,7 +163,7 @@ def index(a: argparse.Namespace) -> None:
     models = Models(models_folder(a))
     for dump in a.dumps:
         name = dump.name.removesuffix(".com").removesuffix(".stackexchange")
-        build(dump, a.output / name, models)
+        build(dump, a.output / name, models, tone=not a.no_tone)
 
 
 def serve(a: argparse.Namespace) -> None:
@@ -198,6 +231,13 @@ def main() -> None:
     p = command(index, "Index communities from the Stack Exchange data dump.", models=True)
     p.add_argument("dumps", nargs="+", type=Path, help="folders with Posts.xml, PostLinks.xml and Users.xml, such as android.stackexchange.com")
     p.add_argument("--output", type=Path, default=Path("data/index"))
+    p.add_argument("--no-tone", action="store_true", help="skip the sentiment of the posts, which only the web page shows")
+
+    p = command(people, "Train the ranker of people search on some communities and test it on others.", models=True)
+    p.add_argument("--train", nargs="+", type=Path, required=True, help="folders written by `waypost index`")
+    p.add_argument("--test", nargs="+", type=Path, required=True)
+    p.add_argument("--per-month", type=int, default=150, help="questions sampled from each month")
+    p.add_argument("--output", type=Path, default=Path("runs/people"))
 
     p = command(serve, "Start the web page and the API.", models=True)
     p.add_argument("--index", type=Path, default=Path("data/index"))
