@@ -134,8 +134,12 @@ def audit(a: argparse.Namespace) -> None:
     from .audit import group_scores
     from .encoders import Models
 
-    models = Models(models_folder(a), a.threads, processes=a.processes)
-    predict = lambda texts: models.tone(models.tokens(texts))
+    if a.baseline:
+        examples = sentiment.load_tweets(a.data, "train") + sentiment.load_stack_overflow(a.data, "train")
+        predict = sentiment.baseline(examples).predict_proba
+    else:
+        models = Models(models_folder(a), a.threads, processes=a.processes)
+        predict = lambda texts: models.tone(models.tokens(texts))
     tweets, posts = sentiment.load_tweets(a.data, "test"), sentiment.load_stack_overflow(a.data, "test")
     result: dict[str, Any] = {
         "tweets_macro_recall": sentiment.macro_recall(tweets.labels, predict(tweets.texts).argmax(1)),
@@ -243,6 +247,7 @@ def main() -> None:
     p.add_argument("--output", type=Path)
 
     p = command(audit, "Measure accuracy and bias of the sentiment model. Fails if a limit is exceeded.", models=True)
+    p.add_argument("--baseline", action="store_true", help="audit TF-IDF with logistic regression instead, for comparison")
     p.add_argument("--output", type=Path)
 
     p = command(index, "Index communities from the Stack Exchange data dump.", models=True)

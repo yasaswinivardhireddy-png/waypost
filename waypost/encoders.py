@@ -77,32 +77,29 @@ class Models:
     def tokens(self, texts: Sequence[str], limit: int = DOCUMENT_TOKENS) -> NDArray[np.uint16]:
         return self.tokenizer.encode(texts, limit)[0].astype(np.uint16)
 
-    def _run(self, name: str, tokens: Tokens, batch: int) -> NDArray[np.float32]:
-        out: NDArray[np.float32] | None = None
-        for rows in _batches((tokens != 0).sum(1), batch):
-            part = self._models[name].run(single(tokens[rows]))
-            if out is None:
-                out = np.zeros((len(tokens), part.shape[1]), np.float32)
+    def _run(self, name: str, tokens: Tokens, batch: int = 32) -> NDArray[np.float32]:
+        """The output of a model for each text. Large collections are shared between processes: on a big or busy machine,
+        several small sessions together are many times faster than one that uses all threads."""
+        if self.processes > 1 and len(tokens) >= 10_000:
+            order = np.argsort((tokens != 0).sum(1), kind="stable")
+            parts = [order[i :: self.processes * 4] for i in range(self.processes * 4)]
+            with ProcessPoolExecutor(self.processes) as pool:
+                found = list(pool.map(_run_in_a_process, [(self._settings, name, tokens[p]) for p in parts]))
+        else:
+            parts = list(_batches((tokens != 0).sum(1), batch))
+            found = [self._models[name].run(single(tokens[rows])) for rows in parts]
+        out = np.zeros((len(tokens), found[0].shape[1] if found else 1), np.float32)
+        for rows, part in zip(parts, found, strict=True):
             out[rows] = part
-        return out if out is not None else np.zeros((0, 1), np.float32)
-
-    def vectors(self, tokens: Tokens, batch: int = 32) -> NDArray[np.float32]:
-        """Unit vectors. Large collections are shared between processes: on a big or busy machine, several small models
-        together are many times faster than one that uses all threads."""
-        if self.processes == 1 or len(tokens) < 10_000:
-            return self._run("retriever", tokens, batch)
-        order = np.argsort((tokens != 0).sum(1), kind="stable")
-        parts = [order[i :: self.processes * 4] for i in range(self.processes * 4)]
-        with ProcessPoolExecutor(self.processes) as pool:
-            found = list(pool.map(_vectors_in_a_process, [(self._settings, tokens[p], batch) for p in parts]))
-        out = np.zeros((len(tokens), found[0].shape[1]), np.float32)
-        for rows, vectors in zip(parts, found, strict=True):
-            out[rows] = vectors
         return out
 
-    def tone(self, tokens: Tokens, batch: int = 32) -> NDArray[np.float32]:
+    def vectors(self, tokens: Tokens) -> NDArray[np.float32]:
+        """A unit vector for each text."""
+        return self._run("retriever", tokens)
+
+    def tone(self, tokens: Tokens) -> NDArray[np.float32]:
         """P(negative), P(neutral) and P(positive) for each text."""
-        return self._run("sentiment", tokens, batch)
+        return self._run("sentiment", tokens)
 
     def relevance(self, question: Tokens, documents: Tokens, batch: int = 16) -> NDArray[np.float32]:
         """How well each document answers the question."""
@@ -112,6 +109,6 @@ class Models:
         return out
 
 
-def _vectors_in_a_process(work: tuple[tuple[Path, int | None, str], Tokens, int]) -> NDArray[np.float32]:
-    settings, tokens, batch = work
-    return Models(*settings).vectors(tokens, batch)
+def _run_in_a_process(work: tuple[tuple[Path, int | None, str], str, Tokens]) -> NDArray[np.float32]:
+    settings, name, tokens = work
+    return Models(*settings)._run(name, tokens)
