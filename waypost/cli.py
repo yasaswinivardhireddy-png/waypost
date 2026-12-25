@@ -70,7 +70,7 @@ def evaluate(a: argparse.Namespace) -> None:
     from .encoders import Models
     from .evaluate import evaluate_forum
 
-    models = Models(models_folder(a))
+    models = Models(models_folder(a), a.threads)
     for forum in a.forums or benchmark.FORUMS:
         write(evaluate_forum(forum, a.data, models, a.vectors), a.output / f"{forum}.json")
 
@@ -88,7 +88,7 @@ def tune(a: argparse.Namespace) -> None:
     from .encoders import Models
     from .evaluate import tune as run
 
-    write(run(a.communities, Models(models_folder(a)), a.questions), a.output)
+    write(run(a.communities, Models(models_folder(a), a.threads), a.questions), a.output)
 
 
 def speed(a: argparse.Namespace) -> None:
@@ -101,7 +101,7 @@ def speed(a: argparse.Namespace) -> None:
     vectors = np.concatenate([np.load(a.vectors / f"{f.name}.npy") for f in forums])
     questions = [q for f in forums for q in f.queries]
     chosen = np.random.default_rng(0).choice(len(questions), min(a.questions, len(questions)), replace=False)
-    write(run([d for f in forums for d in f.documents], vectors, [questions[i] for i in chosen], Models(models_folder(a))), a.output)
+    write(run([d for f in forums for d in f.documents], vectors, [questions[i] for i in chosen], Models(models_folder(a), a.threads)), a.output)
 
 
 def audit(a: argparse.Namespace) -> None:
@@ -110,7 +110,7 @@ def audit(a: argparse.Namespace) -> None:
     from .audit import group_scores
     from .encoders import Models
 
-    models = Models(models_folder(a))
+    models = Models(models_folder(a), a.threads)
     predict = lambda texts: models.tone(models.tokens(texts))
     tweets, posts = sentiment.load_tweets(a.data, "test"), sentiment.load_stack_overflow(a.data, "test")
     result: dict[str, Any] = {
@@ -131,7 +131,7 @@ def people(a: argparse.Namespace) -> None:
     from .encoders import QUERY_TOKENS, Models
     from .people_ranker import Month, Ranker, compare, examples, replay
 
-    models = Models(models_folder(a), threads=1)
+    models = Models(models_folder(a), a.threads or 1)
 
     def months(folder: Path, oldest: int, newest: int, seed: int) -> tuple[Community, list[Month]]:
         c, searcher = Community.open(folder), open_searcher(folder, models)
@@ -160,7 +160,7 @@ def index(a: argparse.Namespace) -> None:
     from .collection import build
     from .encoders import Models
 
-    models = Models(models_folder(a))
+    models = Models(models_folder(a), a.threads)
     for dump in a.dumps:
         name = dump.name.removesuffix(".com").removesuffix(".stackexchange")
         build(dump, a.output / name, models, tone=not a.no_tone)
@@ -176,7 +176,9 @@ def serve(a: argparse.Namespace) -> None:
     folder = models_folder(a)
     collections = sorted(f for f in a.index.iterdir() if (f / "text.idx").exists())
     page = Path(__file__).parent.parent / "ui" / "dist"
-    uvicorn.run(create_app(collections, Models(folder), Ranker.load(folder / "people.json"), page), host=a.host, port=a.port, log_level="warning")
+    uvicorn.run(
+        create_app(collections, Models(folder, a.threads), Ranker.load(folder / "people.json"), page), host=a.host, port=a.port, log_level="warning"
+    )
 
 
 def main() -> None:
@@ -189,6 +191,7 @@ def main() -> None:
         p.set_defaults(run=run)
         if models:
             p.add_argument("--models", type=Path, help="folder with exported models; the published ones by default")
+            p.add_argument("--threads", type=int, help="threads for the models; all processors by default")
         return p
 
     p = command(train, "Train a model from public data.")
