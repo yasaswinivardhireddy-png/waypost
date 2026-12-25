@@ -82,13 +82,18 @@ def embed(model: Retriever, ids: NDArray[np.uint16], limit: int | None = None, m
     return out
 
 
-def evaluate(model: Retriever, p: Pairs, limit: int | None = None, mixed: bool = False, questions: int = 1200) -> float:
-    """nDCG@10 on held-out communities, over the originals and hard negatives of a fixed sample of questions."""
+def evaluate(model: Retriever, p: Pairs, limit: int | None = None, mixed: bool = False, questions: int = 1200) -> dict[str, float]:
+    """nDCG@10 on held-out communities, over the originals and hard negatives of a fixed sample of questions.
+
+    The average similarity of random documents shows whether the vectors still spread out. Close to 1 they have collapsed,
+    which the ranking metric alone can hide.
+    """
     rows = np.random.default_rng(1).permutation(len(p.queries))[:questions]
     used, position = np.unique(np.concatenate([p.positives[rows], p.negatives[rows].ravel()]), return_inverse=True)
     q, d = embed(model, p.queries[rows], mixed=mixed), embed(model, p.documents[used], limit, mixed)
     top = (q @ d.T).topk(10).indices.tolist()
-    return float(np.mean([ndcg(ranking, {int(original): 1}) for ranking, original in zip(top, position[: len(rows)], strict=True)]))
+    scores = [ndcg(ranking, {int(original): 1}) for ranking, original in zip(top, position[: len(rows)], strict=True)]
+    return {"development_ndcg": float(np.mean(scores)), "random_similarity": float((d[:-1] * d[1:]).sum(1).mean())}
 
 
 def contrastive_loss(q: torch.Tensor, d: torch.Tensor, q_groups: torch.Tensor, d_groups: torch.Tensor, temperature: float) -> torch.Tensor:
@@ -105,7 +110,7 @@ def _train(rank: int, workers: int, s: Settings) -> None:
     plan = batches(p, s.batch, s.epochs, s.seed)
     model = load(Retriever, s.base).train()
     optimizer, log = Optimizer(model, s.rate, len(plan), s.mixed), Log(s.output / "log.jsonl", rank, s)
-    log({"steps": len(plan), "pairs": len(p.queries), "development_ndcg": evaluate(model, development, s.document_tokens, s.mixed)})
+    log({"steps": len(plan), "pairs": len(p.queries), **evaluate(model, development, s.document_tokens, s.mixed)})
     random = np.random.default_rng(s.seed)
     average = 0.0
     for step, rows in enumerate(plan, 1):
@@ -122,7 +127,7 @@ def _train(rank: int, workers: int, s: Settings) -> None:
         if step % 10 == 0 or step == len(plan):
             log({"step": step, "loss": round(average, 4)})
         if step == len(plan) // 2 or step == len(plan):
-            log({"step": step, "development_ndcg": evaluate(model, development, s.document_tokens, s.mixed)})
+            log({"step": step, **evaluate(model, development, s.document_tokens, s.mixed)})
             if rank == 0:
                 save(model, s.output)
 
