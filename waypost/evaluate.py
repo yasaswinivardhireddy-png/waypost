@@ -83,7 +83,8 @@ def evaluate_forum(name: str, data: Path, models: Models, vectors_to: Path | Non
     recall = np.mean([len(set(a) & set(b)) / 10 for a, b in zip(exact.ids.tolist(), graph.ids.tolist(), strict=True)])
     return {
         "forum": name, "documents": len(forum.documents), "questions": len(forum.queries), "lucene_ndcg@10": benchmark.LUCENE_BM25[name],
-        "graph_recall@10": float(recall), "blend": asdict(s.blend), "stages": {stage: measure((r[stage] for r in results), forum.relevant) for stage in STAGES},
+        "graph_recall@10": float(recall), "blend": asdict(s.blend),
+        "stages": {stage: measure((r[stage] for r in results), forum.relevant) for stage in STAGES},
     }  # fmt: skip
 
 
@@ -115,9 +116,8 @@ def table(summary: dict[str, Any]) -> str:
         f"| {n} | {r['documents']:,} | {r['lucene']:.3f} | " + " | ".join(f"{r[s]:.3f}" for s in STAGES) + " |"
         for n, r in summary["by_forum"].items()
     ]
-    average = f"| **Average** | {summary['documents']:,} | {summary['lucene_ndcg@10']:.3f} | " + " | ".join(
-        f"**{summary['stages'][s]['ndcg@10']:.3f}**" for s in STAGES
-    )
+    means = " | ".join(f"**{summary['stages'][s]['ndcg@10']:.3f}**" for s in STAGES)
+    average = f"| **Average** | {summary['documents']:,} | {summary['lucene_ndcg@10']:.3f} | {means}"
     header = "| Forum | Posts | Lucene BM25 | Waypost BM25 | Vectors | Blend | Reranked |\n|---|---:|---:|---:|---:|---:|---:|"
     return "\n".join([header, *rows, average + " |"])
 
@@ -186,7 +186,8 @@ def speed(documents: list[str], vectors: NDArray[np.floating], questions: list[s
     exact, found = graph.scan(encoded, 10), graph.search(encoded, 10, 100)
     return {
         "documents": len(documents), "questions": len(questions), "threads": THREADS,
-        "text_index": {**text.stats(), "build_seconds": round(text_seconds, 1)}, "vector_index": {**graph.stats(), "build_seconds": round(graph_seconds, 1)},
+        "text_index": {**text.stats(), "build_seconds": round(text_seconds, 1)},
+        "vector_index": {**graph.stats(), "build_seconds": round(graph_seconds, 1)},
         "graph_recall@10": float(np.mean([len(set(a) & set(b)) / 10 for a, b in zip(exact.ids.tolist(), found.ids.tolist(), strict=True)])),
         "bm25": timed(lambda i: text.search([questions[i]], 10, threads=1)),
         "bm25_exhaustive": timed(lambda i: text.search([questions[i]], 10, exhaustive=True, threads=1)),

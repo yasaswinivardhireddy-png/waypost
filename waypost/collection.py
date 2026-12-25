@@ -1,0 +1,63 @@
+"""Builds everything that the server needs for one community, and loads it again."""
+
+from __future__ import annotations
+
+import json
+import time
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+from numpy.typing import NDArray
+
+from .community import Community, prepare, user_names
+from .encoders import Models
+from .engine import TextIndex, VectorIndex
+from .people import People
+from .search import Searcher
+
+
+@dataclass
+class Collection:
+    """A searchable community."""
+
+    posts: Community
+    searcher: Searcher
+    tone: NDArray[np.float32]  # P(negative), P(neutral), P(positive) of each question.
+    answers: NDArray[np.int64]  # Answers per question.
+    people: People
+    names: dict[int, str]
+
+
+def build(dump: Path, folder: Path, models: Models, progress: Callable[[str], None] = print) -> None:
+    """Reads the XML dump of a community and writes its index."""
+    start = time.time()
+    if not (folder / "arrays.npz").exists():
+        prepare(dump, folder)
+    posts = Community.open(folder)
+    documents = [posts.document(i) for i in range(len(posts.titles))]
+    progress(f"{folder.name}: {len(documents):,} questions, {len(posts.answer_questions):,} answers read in {time.time() - start:.0f} s")
+    TextIndex.build(documents).save(folder / "text.idx")
+    tokens = models.tokens(documents)
+    np.save(folder / "tokens.npy", tokens)
+    start = time.time()
+    VectorIndex.build(models.vectors(tokens)).save(folder / "vectors.idx")
+    progress(f"{folder.name}: embedded in {time.time() - start:.0f} s")
+    start = time.time()
+    np.save(folder / "tone.npy", models.tone(tokens))
+    progress(f"{folder.name}: tone read in {time.time() - start:.0f} s")
+    names = user_names(dump, {int(u) for u in posts.answer_users if u >= 0})
+    (folder / "names.json").write_text(json.dumps({u: name for u, (name, _) in names.items()}, ensure_ascii=False), encoding="utf-8")
+
+
+def open_collection(folder: Path, models: Models) -> Collection:
+    posts = Community.open(folder)
+    searcher = Searcher(
+        TextIndex.load(folder / "text.idx"), VectorIndex.load(folder / "vectors.idx"), np.load(folder / "tokens.npy", mmap_mode="r"), models
+    )
+    names = json.loads((folder / "names.json").read_text(encoding="utf-8"))
+    return Collection(
+        posts, searcher, np.load(folder / "tone.npy"), np.bincount(posts.answer_questions, minlength=len(posts.titles)), People(posts),
+        {int(k): v for k, v in names.items()},
+    )  # fmt: skip
