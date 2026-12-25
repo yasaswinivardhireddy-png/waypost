@@ -25,14 +25,14 @@ struct TermScore {
 
 // An inverted index with BM25 ranking.
 //
-// Postings are cut into blocks of 128, delta-coded and bit-packed for SIMD decoding. Search works on windows of 2048
+// Postings are cut into blocks of 128, delta-coded and bit-packed for SIMD decoding. Search works on windows of 4096
 // documents. It first adds up, for every window, the highest score each query term can contribute there. It then scores
 // the most promising windows first and stops at the first one that cannot reach the current top k, as in Block-Max
 // Pruning (Mallia, Suel and Tonellotto, SIGIR 2024). The results are exactly those of scoring everything.
 class InvertedIndex {
  public:
   static constexpr uint32_t kBlock = 128;
-  static constexpr uint32_t kWindow = 2048;
+  static constexpr uint32_t kWindow = 4096;
 
   static InvertedIndex build(const TextBatch& documents, Bm25 parameters, unsigned threads);
   static InvertedIndex load(const std::string& path);

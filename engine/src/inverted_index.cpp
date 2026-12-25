@@ -23,7 +23,7 @@ constexpr uint32_t kBlock = InvertedIndex::kBlock;
 constexpr uint32_t kWindow = InvertedIndex::kWindow;
 constexpr std::string_view kTag = "WPINDEX3";
 // Lists up to this length are decoded whole. Longer ones are read window by window.
-constexpr uint32_t kShortList = 4096;
+constexpr uint32_t kShortList = 1024;
 // Scores are added up as integers, so a sum never depends on the order in which its terms are read.
 constexpr float kFixedPoint = 65536;
 
