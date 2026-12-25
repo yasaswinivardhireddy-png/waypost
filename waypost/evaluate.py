@@ -152,7 +152,7 @@ def tune(folders: list[Path], models: Models, questions: int = 600) -> dict[str,
     second = {
         (depth, share): average([[mix(r, o[:depth], share) for r, o in zip(rs, os, strict=True)] for rs, os in zip(best, opinions, strict=True)])
         for depth in (10, 20, 30, 50, 100)
-        for share in (0.5, 0.7, 0.8, 0.9, 1.0)
+        for share in (0.2, 0.3, 0.5, 0.7, 0.8, 0.9, 1.0)
     }
     return {
         "communities": [f.name for f in folders], "questions": questions,
