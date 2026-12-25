@@ -106,6 +106,51 @@ def test_models_survive_saving(tmp_path):
     assert torch.equal(load(Labeler, tmp_path).eval()(ids, ids != 0), model(ids, ids != 0))
 
 
+@pytest.fixture(scope="module")
+def exported(tmp_path_factory):
+    """Small random models as ONNX files, and the PyTorch models they came from."""
+    from waypost.export import export
+
+    folder = tmp_path_factory.mktemp("exported")
+    size = Config(vocab_size=2100, hidden_size=32, num_hidden_layers=2, num_attention_heads=4, intermediate_size=64, max_position_embeddings=512)
+    torch.manual_seed(0)
+    originals = {"retriever": Retriever(size).eval(), "reranker": Reranker(size).eval()}
+    for name, model in originals.items():
+        save(model, folder / name)
+        (folder / name / "vocab.txt").write_text("[PAD]\n[UNK]\nphone\n", encoding="utf-8")
+        export(name, folder / name, folder / "onnx")
+    return folder / "onnx", originals
+
+
+def test_exported_models_give_the_results_of_pytorch(exported):
+    from waypost.encoders import Models, paired, single
+
+    folder, originals = exported
+    rng = np.random.default_rng(0)
+    documents = rng.integers(1000, 2100, (40, 20)) * (np.arange(20) < rng.integers(1, 21, (40, 1)))
+    question = np.array([1500, 1600, 1700, 0, 0])
+    ids, (pair, types) = torch.from_numpy(single(documents)), map(torch.from_numpy, paired(question, documents))
+    with torch.no_grad():
+        vectors = originals["retriever"](ids, ids != 0).numpy()
+        relevance = originals["reranker"](pair, pair != 0, types).numpy()[:, 0]
+    exact, small = Models(folder, 1, "float32"), Models(folder, 1)
+    assert np.allclose(exact.vectors(documents), vectors, atol=1e-5)
+    assert np.allclose(exact.relevance(question, documents), relevance, atol=1e-5)
+    assert (small.vectors(documents) * vectors).sum(1).min() > 0.99
+
+
+def test_several_processes_give_the_results_of_one(exported):
+    from waypost.encoders import Models
+
+    one, many = Models(exported[0], 1, "float32"), Models(exported[0], 1, "float32", processes=2)
+    rng = np.random.default_rng(0)
+    tokens = rng.integers(1000, 2100, (10_000, 6)) * (np.arange(6) < rng.integers(1, 7, (10_000, 1)))
+    assert np.allclose(one.vectors(tokens), many.vectors(tokens), atol=1e-5)
+    questions, documents = tokens[:11], [tokens[100 * i : 100 * i + i] for i in range(11)]
+    for a, b in zip(one.relevances(questions, documents), many.relevances(questions, documents), strict=True):
+        assert np.allclose(a, b, atol=1e-5)
+
+
 def test_disagreement_is_zero_only_for_equal_answers():
     a, b = torch.randn(4, 3), torch.randn(4, 3)
     assert disagreement(a, a).item() == pytest.approx(0, abs=1e-6)

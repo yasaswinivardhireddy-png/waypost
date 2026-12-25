@@ -77,6 +77,10 @@ A six-layer BERT encoder turns a text into a vector: the mean of its token vecto
   skipped, because they are often duplicates that nobody marked. Posts in the same group of duplicates never count as
   negatives.
 * **Several processes** can train together. Each embeds its share and sees the vectors of all others as negatives.
+* **bfloat16 one step at a time.** The first training run ended with vectors that all pointed the same way. `autocast`
+  was wrapped around the whole training loop, and it keeps the converted weights until it is left. So every step worked
+  with the weights of the first one, while the real weights drifted away. It now wraps a single forward pass, and a test
+  checks that the output changes after a step.
 
 ### No leaks
 
@@ -88,7 +92,13 @@ A six-layer BERT encoder turns a text into a vector: the mean of its token vecto
 ## Reranker
 
 A cross-encoder reads the question and a post together, so it can compare them word by word. It is far too slow for all
-posts and is used for the best few. The loss is a softmax over one original and five hard negatives.
+posts and is used for the best few. The loss is a softmax over one original and five wrong posts.
+
+**The wrong posts decide what it learns.** In the first version they all came from BM25. Its accuracy on held-out groups
+went up, and yet it made the search worse. It had found a shortcut. Every wrong post shared many words with the
+question, so "shares few words" was a sign of the right one. During search it reads what the retriever found, and there
+that rule is wrong. Now most of the wrong posts are mistakes of the trained retriever, the same kind of post that the
+reranker sees later (`waypost mine`).
 
 ## People search
 
@@ -99,6 +109,9 @@ communities. A useful system has to beat that.
   (personalized PageRank), from recent activity, and from activity on the question's tags.
 * **Ranking** is a logistic regression with twelve features. Gradient boosting was about as good. The regression won because its
   weights fit in a small file and explain each suggestion.
+* **One ranker per community,** trained on that community's past when it is indexed. A single ranker for all was tried
+  first. It was trained on `travel` and `dba`, and on `android` it was worse than asking the most active members. Where a
+  few members answer almost everything, activity counts more than knowledge of the subject.
 * **The walk** uses forward push. Popular tags have thousands of edges, so mass is collected in stages before a node is
   pushed.
 * **Newcomers.** The model learns to suggest the same few members. Some places are therefore kept for others. The

@@ -76,8 +76,9 @@ def evaluate_forum(name: str, data: Path, models: Models, vectors_to: Path | Non
         np.save(vectors_to / f"{name}.npy", vectors.astype(np.float16))
     start = time.time()
     tokens, results, firsts = run(s, forum.queries)
-    for i, first in enumerate(firsts):
-        results[i]["reranked"] = s.rerank(tokens[i], first).ids[:100]
+    opinions = models.relevances(tokens, [s.tokens[f.ids[: s.blend.reread]] for f in firsts])
+    for result, first, opinion in zip(results, firsts, opinions, strict=True):
+        result["reranked"] = mix(first, opinion, s.blend.reranker).ids[:100]
     print(f"{len(forum.queries):,} questions answered in {time.time() - start:.0f} s")
     queries = models.vectors(tokens)
     exact, graph = s.vectors.scan(queries, 10), s.vectors.search(queries, 10, 100)
@@ -147,10 +148,7 @@ def tune(folders: list[Path], models: Models, questions: int = 600) -> dict[str,
     meaning = max(first, key=lambda share: first[share])
     best = reblend(meaning)
     # The reranker reads the 100 best candidates once. Smaller depths reuse its scores.
-    opinions = [
-        [s.models.relevance(t, s.tokens[r.ids[:100]]) for t, r in zip(tokens, rs, strict=True)]
-        for (s, tokens, _, _), rs in zip(prepared, best, strict=True)
-    ]
+    opinions = [s.models.relevances(tokens, [s.tokens[r.ids[:100]] for r in rs]) for (s, tokens, _, _), rs in zip(prepared, best, strict=True)]
     second = {
         (depth, share): average([[mix(r, o[:depth], share) for r, o in zip(rs, os, strict=True)] for rs, os in zip(best, opinions, strict=True)])
         for depth in (10, 20, 30, 50, 100)

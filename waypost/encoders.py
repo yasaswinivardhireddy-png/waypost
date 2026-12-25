@@ -6,6 +6,7 @@ import os
 from collections.abc import Iterator, Sequence
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import onnxruntime as ort
@@ -77,14 +78,18 @@ class Models:
     def tokens(self, texts: Sequence[str], limit: int = DOCUMENT_TOKENS) -> NDArray[np.uint16]:
         return self.tokenizer.encode(texts, limit)[0].astype(np.uint16)
 
+    def _share(self, method: str, parts: Sequence[tuple[Any, ...]]) -> list[Any]:
+        """Calls a method for each part in other processes. On a big or busy machine, several small sessions together are
+        many times faster than one that uses all threads."""
+        with ProcessPoolExecutor(self.processes) as pool:
+            return list(pool.map(_call, [(self._settings, method, p) for p in parts]))
+
     def _run(self, name: str, tokens: Tokens, batch: int = 32) -> NDArray[np.float32]:
-        """The output of a model for each text. Large collections are shared between processes: on a big or busy machine,
-        several small sessions together are many times faster than one that uses all threads."""
+        """The output of a model for each text."""
         if self.processes > 1 and len(tokens) >= 10_000:
             order = np.argsort((tokens != 0).sum(1), kind="stable")
             parts = [order[i :: self.processes * 4] for i in range(self.processes * 4)]
-            with ProcessPoolExecutor(self.processes) as pool:
-                found = list(pool.map(_run_in_a_process, [(self._settings, name, tokens[p]) for p in parts]))
+            found = self._share("_run", [(name, tokens[p]) for p in parts])
         else:
             parts = list(_batches((tokens != 0).sum(1), batch))
             found = [self._models[name].run(single(tokens[rows])) for rows in parts]
@@ -108,7 +113,17 @@ class Models:
             out[rows] = self._models["reranker"].run(*paired(question, documents[rows]))[:, 0]
         return out
 
+    def relevances(self, questions: Tokens, documents: Sequence[Tokens]) -> list[NDArray[np.float32]]:
+        """The same for many questions, each with its own documents."""
+        if self.processes == 1:
+            return [self.relevance(q, d) for q, d in zip(questions, documents, strict=True)]
+        n = 4 * self.processes
+        out: list[NDArray[np.float32]] = [np.zeros(0, np.float32)] * len(questions)
+        for i, part in enumerate(self._share("relevances", [(questions[i::n], documents[i::n]) for i in range(n)])):
+            out[i::n] = part
+        return out
 
-def _run_in_a_process(work: tuple[tuple[Path, int | None, str], str, Tokens]) -> NDArray[np.float32]:
-    settings, name, tokens = work
-    return Models(*settings)._run(name, tokens)
+
+def _call(work: tuple[tuple[Path, int | None, str], str, tuple[Any, ...]]) -> Any:
+    settings, method, arguments = work
+    return getattr(Models(*settings), method)(*arguments)
