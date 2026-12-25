@@ -8,13 +8,13 @@ import pytest
 pytest.importorskip("fastapi")
 pytest.importorskip("onnxruntime")
 
-from fastapi.testclient import TestClient  # noqa: E402
+from fastapi.testclient import TestClient
 
-from waypost import collection  # noqa: E402
-from waypost.engine import analyze  # noqa: E402
-from waypost.people import FEATURES  # noqa: E402
-from waypost.people_ranker import Ranker  # noqa: E402
-from waypost.serve import create_app, excerpt, spelled_out  # noqa: E402
+from waypost import collection
+from waypost.engine import analyze
+from waypost.people import FEATURES
+from waypost.people_ranker import Ranker
+from waypost.serve import create_app, excerpt, spelled_out
 
 SUBJECTS = ["battery drains overnight", "wifi keeps dropping", "screen stays black", "camera is blurry", "phone gets hot"]
 

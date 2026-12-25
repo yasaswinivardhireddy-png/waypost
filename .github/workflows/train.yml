@@ -9,6 +9,9 @@ on:
         type: choice
         options: [all, retriever, reranker, sentiment]
         default: all
+      epochs:
+        description: Passes over the data for the retriever
+        default: '1'
 
 permissions:
   contents: read
@@ -22,10 +25,12 @@ jobs:
       - id: plan
         env:
           MODEL: ${{ inputs.model }}
+          EPOCHS: ${{ inputs.epochs }}
         run: |
           python3 - <<'EOF' >> "$GITHUB_OUTPUT"
           import json, os
-          runs = [{"name": m, "model": m, "options": ""} for m in ("retriever", "reranker")]
+          runs = [{"name": "retriever", "model": "retriever", "options": f"--epochs {float(os.environ['EPOCHS'])}"}]
+          runs += [{"name": "reranker", "model": "reranker", "options": ""}]
           runs += [{"name": f"sentiment-{kind}-{seed}", "model": "sentiment", "options": f"--seed {seed}{flag}"}
                    for kind, flag in (("fair", ""), ("plain", " --plain")) for seed in range(3)]
           wanted = os.environ["MODEL"]
